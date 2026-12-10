@@ -1591,3 +1591,938 @@ What about AI transcript is it already ready o upload ?4
 No, it's not ready yet. `docs/ai-transcript/` only has a placeholder README right now. I'll export this session's transcript now so you have the real file.
 
 - **export_transcript**
+
+## User · message 7
+
+Review the proposed solution as if it were expected to process:
+
+Millions of log entries per day
+Multiple log sources
+Continuous ingestion
+Future deployment in cloud or on-premise environments
+
+For every design decision evaluate:
+
+Cost Optimization
+
+Analyze:
+
+Infrastructure cost implications
+CPU and memory consumption
+Storage requirements
+Log retention considerations
+Cost of scaling
+
+Recommend optimizations that reduce operational costs without significantly increasing complexity.
+
+Consider:
+
+Streaming vs full file loading
+Batch processing
+Memory-efficient parsing
+Lazy evaluation
+Efficient data structures
+
+Provide estimated bottlenecks and cost drivers.
+
+Scalability
+
+Evaluate whether the solution can scale from:
+
+Hundreds of log entries
+Thousands
+Millions
+Tens of millions
+
+Discuss:
+
+Vertical scaling
+Horizontal scaling
+Parallel processing opportunities
+Future distributed processing
+
+Recommend architectural changes if scalability concerns exist.
+
+Provide a scaling maturity roadmap:
+
+Stage	Volume	Recommended Architecture
+
+- **Read** `~\.claude\plans\pasted-content-id-5989-role-you-linear-puddle.md`
+
+- **Write** `~\.claude\plans\pasted-content-id-5989-role-you-linear-puddle.md`
+
+- **Question to user** — For the cost & scalability review: should I only write the review document, or also implement the low-cost optimizations it recommends (action-indexed rule dispatch, URL-decoding fast path, slimmer window state), each measured before/after?
+
+  > **User's answer:** Doc + optimizations (Recommended)
+
+- **ToolSearch**
+
+- **ExitPlanMode**
+
+- **Plan** — Profiling first, then the three optimizations with before/after numbers, then the cost and scalability doc. _Steps: Profile a large mixed run (baseline); Add action-indexed rule dispatch; Add URL-decoding fast path; Slim down detector window state; Test, lint and re-measure; Write cost and scalability doc; Update README and perf numbers_
+
+- **Write** `~\AppData\Local\Temp\claude\s\183871928062\scratchpad\bench\bench.py`
+
+- **Bash** — Run baseline benchmark on mixed 400k-line input
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python $B/bench.py $B/data 2>&1 | tail -3
+```
+
+<details><summary>output</summary>
+
+```
+events=400000 best=9.33s rate=42,865/s peak=18.0MB findings=2278 incidents=0
+```
+
+</details>
+
+- **Bash** — Add result fingerprint and profile baseline run
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python - <<EOF …
+```
+
+<details><summary>output</summary>
+
+```
+events=400000 best=9.28s rate=43,107/s peak=18.0MB findings=2278 incidents=0 fingerprint=9e610645428d
+         117794859 function calls (117792581 primitive calls) in 34.785 seconds
+   Ordered by: cumulative time
+   List reduced from 194 to 28 due to restriction <28>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.227    0.227   35.657   35.657 ~\Elisity-Log-Analyzer\src\log_analyzer\pipeline.py:126(run)
+   400000    1.295    0.000   27.889    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\pipeline.py:164(_dispatch)
+  5600000    1.775    0.000   19.031    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py:164(selects)
+  5828124    3.123    0.000   17.589    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py:128(matches)
+ 13544842    2.618    0.000   14.466    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py:129(<genexpr>)
+  7716718    2.720    0.000   11.848    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py:118(__call__)
+  2400000    0.975    0.000   11.541    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\threshold.py:58(process)
+  2400000    0.815    0.000   10.645    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\signature.py:89(process)
+   400001    0.348    0.000    7.515    0.000 ~\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\heapq.py:330(merge)
+   400002    0.394    0.000    7.050    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\pipeline.py:231(_stream)
+   300000    1.206    0.000    4.569    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\parsers\web_access.py:88(parse)
+   800000    0.396    0.000    4.408    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\sequence.py:49(process)
+  6431000    1.456    0.000    4.387    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py:88(<lambda>)
+  9042211    2.671    0.000    4.384    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\models.py:117(get)
+  7529595    2.086    0.000    3.374    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py:80(_normalize)
+   910070    1.027    0.000    2.344    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\signature.py:110(_matched_patterns)
+   292165    0.411    0.000    1.928    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\detectors\base.py:64(get)
+ 15399374    1.344    0.000    1.344    0.000 {built-in method builtins.isinstance}
+   300001    0.938    0.000    1.193    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\parsers\web_access.py:49(parse_clf_timestamp)
+   400104    0.616    0.000    1.107    0.000 ~\Elisity-Log-Analyzer\src\log_analyzer\ingest.py:73(iter_lines)
+… (30 more lines)
+```
+
+</details>
+
+### Assistant
+
+Baseline measured: 43k events/s, 18 MB peak memory. The profile shows about 80% of the time goes to rule matching, because every event is checked against all 14 rules. Starting with that fix.
+
+- **Plan** — progress update
+
+- **Read** `~\Elisity-Log-Analyzer\src\log_analyzer\detectors\matching.py`
+
+- **Read** `~\Elisity-Log-Analyzer\src\log_analyzer\pipeline.py`
+
+- **Read** `~\Elisity-Log-Analyzer\src\log_analyzer\detectors\base.py`
+
+- **Bash** — Inspect LogEvent.get and rule action conditions
+
+```bash
+sed -n 95,135p src/log_analyzer/models.py && grep -n "action" src/log_analyzer/rules/default_rules.yaml | head -40 && grep -n "action=" src/log_analyzer/parsers/*.py
+```
+
+<details><summary>output</summary>
+
+```
+UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class LogEvent:
+    """A single normalized log record."""
+
+    timestamp: datetime
+    source_type: str
+    source_file: str
+    line_number: int
+    raw: str
+    action: str
+    outcome: Outcome = Outcome.UNKNOWN
+    src_ip: str | None = None
+    user: str | None = None
+    attributes: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.timestamp.tzinfo is None:
+            raise ValueError("LogEvent.timestamp must be timezone-aware")
+
+    def get(self, name: str) -> Any:
+        """Resolve a field by name for rule evaluation (top-level first, then attributes)."""
+        if name in TOP_LEVEL_EVENT_FIELDS:
+… (34 more lines)
+```
+
+</details>
+
+- **Bash** — Add exact allowed-value sets to matcher conditions
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+112:def _allowed(op: str, arg: Any) -> frozenset[Any] | None:
+143:    def allowed_values(self, field_name: str) -> frozenset[Any] | None:
+173:                            str(field_name), predicate, f"{op}={arg!r}", _allowed(str(op), arg)
+182:                        _allowed("eq", condition),
+```
+
+</details>
+
+### Assistant
+
+Now the router in the pipeline:
+
+- **Bash** — Add DetectorRouter and route events by action
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+23:from __future__ import annotations
+25:import heapq
+26:import logging
+27:import time
+28:from collections.abc import Callable, Iterator, Sequence
+29:from dataclasses import dataclass, field
+30:from datetime import UTC, datetime
+31:from pathlib import Path
+33:from log_analyzer import __version__
+34:from log_analyzer.config import AppConfig, RuntimeOptions
+35:from log_analyzer.correlation import CorrelationEngine
+36:from log_analyzer.detectors import Detector
+37:from log_analyzer.errors import InputError, ParseError
+38:from log_analyzer.ingest import iter_lines, read_sample
+39:from log_analyzer.models import Finding, Incident, LogEvent
+40:from log_analyzer.parsers import LogParser, ParserContext, detect_format, get_parser_class
+```
+
+</details>
+
+- **Bash** — Fix imports, check test usage, re-benchmark
+
+```bash
+sed -i 's/^from pathlib import Path$/from pathlib import Path\nfrom typing import Any/' src/log_analyzer/pipeline.py && grep -rn "_dispatch\|Analyzer._dispatch" tests | head; B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; .venv/Scripts/python $B/bench.py $B/data | tail -1
+```
+
+<details><summary>output</summary>
+
+```
+events=400000 best=8.16s rate=49,018/s peak=18.0MB findings=2278 incidents=0 fingerprint=9e610645428d
+[This command modified 1 file you've previously read: src\log_analyzer\pipeline.py. Call Read before editing.]
+```
+
+</details>
+
+### Assistant
+
+Identical results (same fingerprint), but only +14% (43k → 49k events/s). The rules that failed early on `action` were cheap to reject, so the remaining cost is elsewhere. Re-profiling:
+
+- **Bash** — Profile after routing change
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python $B/bench.py $B/data profile 2>&1 | grep -vE "^\s*$" | sed -n '/tottime/,$p' | sed -n 1,24p | sed 's|~\\Elisity-Log-Analyzer\\src\\log_analyzer\\||'
+```
+
+<details><summary>output</summary>
+
+```
+ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.217    0.217   27.253   27.253 pipeline.py:167(run)
+   400000    0.837    0.000   19.676    0.000 pipeline.py:205(_dispatch)
+  2701052    1.132    0.000   11.575    0.000 detectors\matching.py:195(selects)
+  2929176    1.728    0.000   10.783    0.000 detectors\matching.py:140(matches)
+  7746946    1.608    0.000    9.055    0.000 detectors\matching.py:141(<genexpr>)
+  1050526    0.659    0.000    7.668    0.000 detectors\threshold.py:58(process)
+  1280298    0.532    0.000    7.549    0.000 detectors\signature.py:89(process)
+  4817770    1.743    0.000    7.447    0.000 detectors\matching.py:130(__call__)
+   400001    0.341    0.000    7.330    0.000 ~\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\heapq.py:330(merge)
+   400002    0.382    0.000    6.873    0.000 pipeline.py:270(_stream)
+   300000    1.184    0.000    4.478    0.000 parsers\web_access.py:88(parse)
+   370228    0.294    0.000    3.227    0.000 detectors\sequence.py:49(process)
+  6143263    1.819    0.000    2.946    0.000 models.py:117(get)
+  3861824    0.891    0.000    2.661    0.000 detectors\matching.py:88(<lambda>)
+   910070    1.081    0.000    2.373    0.000 detectors\signature.py:110(_matched_patterns)
+  4630688    1.283    0.000    2.059    0.000 detectors\matching.py:80(_normalize)
+   292165    0.405    0.000    1.893    0.000 detectors\base.py:64(get)
+   300001    0.910    0.000    1.159    0.000 parsers\web_access.py:49(parse_clf_timestamp)
+   400104    0.596    0.000    1.075    0.000 ingest.py:73(iter_lines)
+   292165    0.698    0.000    1.022    0.000 detectors\base.py:79(_expire)
+  4108251    0.943    0.000    0.943    0.000 {method 'search' of 're.Pattern' objects}
+   600000    0.338    0.000    0.930    0.000 textutil.py:25(decode_url)
+ 10001519    0.892    0.000    0.892    0.000 {built-in method builtins.isinstance}
+```
+
+</details>
+
+- **Plan** — progress update
+
+- **Bash** — Read decode_url implementation
+
+```bash
+sed -n 1,60p src/log_analyzer/textutil.py
+```
+
+<details><summary>output</summary>
+
+```
+"""Small, security-relevant text helpers.
+
+Log content is attacker-controlled. Two consequences handled here:
+
+1. **Evasion via encoding** - ``/%2e%2e/%2e%2e/etc/passwd`` must be detected the
+   same as ``/../../etc/passwd``. We decode iteratively (bounded) so that
+   double-encoding does not bypass signatures.
+2. **Output injection** - raw log text printed to a terminal can carry ANSI/OSC
+   escape sequences (clear screen, fake output, hyperlink spoofing). Anything
+   derived from log content is sanitized before being rendered as text.
+"""
+
+from __future__ import annotations
+
+import re
+from urllib.parse import unquote_plus
+
+MAX_DECODE_ROUNDS = 3
+
+# C0/C1 control characters except TAB. DEL (0x7f) included. Covers ESC (0x1b),
+# which starts ANSI CSI/OSC sequences, and CSI (0x9b).
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")
+
+
+def decode_url(value: str, max_rounds: int = MAX_DECODE_ROUNDS) -> str:
+… (19 more lines)
+```
+
+</details>
+
+- **Edit** `~\Elisity-Log-Analyzer\src\log_analyzer\textutil.py`
+
+- **Bash** — Benchmark after decode fast path
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python $B/bench.py $B/data | tail -1
+```
+
+<details><summary>output</summary>
+
+```
+events=400000 best=8.01s rate=49,959/s peak=18.0MB findings=2278 incidents=0 fingerprint=9e610645428d
+```
+
+</details>
+
+### Assistant
+
+About +2% (49.0k → 50.0k/s), in line with the profile's 3% estimate. It's a three-line change, so worth keeping. Now the window-state memory:
+
+- **Plan** — progress update
+
+- **Bash** — Read threshold, sequence detectors and Finding helpers
+
+```bash
+cat src/log_analyzer/detectors/threshold.py && sed -n 1,200p src/log_analyzer/detectors/sequence.py && grep -n "def from_events\|def add_event" -A 30 src/log_analyzer/models.py | head -80
+```
+
+<details><summary>output</summary>
+
+```
+"""Sliding-window threshold detector.
+
+Covers a whole family of behaviours with one well-tested primitive:
+
+=====================  ==================================================
+Behaviour              Configuration
+=====================  ==================================================
+Brute force            count failures per ``src_ip``
+Password spraying /    count **distinct** ``user`` per ``src_ip``
+user enumeration
+Forced browsing /      count **distinct** ``path`` with 4xx per ``src_ip``
+reconnaissance
+Request flooding       count requests per ``[src_ip, path]``
+=====================  ==================================================
+
+Semantics: an alert fires when the metric within ``window_seconds`` reaches
+``threshold``. Subsequent matching events from the same key that arrive within
+``window_seconds`` of the burst's last event are folded into the *same* finding
+(one alert per burst, with an accurate event count) instead of re-alerting.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, deque
+from dataclasses import dataclass, field
+… (231 more lines)
+```
+
+</details>
+
+- **Bash** — Measure LogEvent size and events held in windows
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python - "$B/data" <<'EOF' …
+```
+
+> ⚠️ **Tool error / rejected:**
+
+```
+Exit code 1
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+ImportError: cannot import name 'WebAccessParser' from 'log_analyzer.parsers.web_access' (~\Elisity-Log-Analyzer\src\log_analyzer\parsers\web_access.py)
+```
+
+- **Bash** — Find parser class name and signature
+
+```bash
+grep -n "^class\|def parse" src/log_analyzer/parsers/web_access.py src/log_analyzer/parsers/base.py
+```
+
+<details><summary>output</summary>
+
+```
+src/log_analyzer/parsers/web_access.py:49:def parse_clf_timestamp(value: str) -> datetime:
+src/log_analyzer/parsers/web_access.py:70:class WebAccessLogParser(LogParser):
+src/log_analyzer/parsers/web_access.py:88:    def parse(self, line: str, *, source_file: str, line_number: int) -> LogEvent:
+src/log_analyzer/parsers/base.py:18:class ParserContext:
+src/log_analyzer/parsers/base.py:30:class LogParser(ABC):
+src/log_analyzer/parsers/base.py:50:    def parse(self, line: str, *, source_file: str, line_number: int) -> LogEvent:
+```
+
+</details>
+
+- **Bash** — Measure LogEvent size and events held in windows
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && sed -n 70,87p src/log_analyzer/parsers/web_access.py | grep -n "init\|context" ; .venv/Scripts/python - "$B/data" <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+bytes per web LogEvent (incl. raw line + attributes): 955
+peak (sampled) events held in windows: 4992  keys: 7588
+```
+
+</details>
+
+- **Bash** — Read models imports and Finding definition
+
+```bash
+sed -n 1,30p src/log_analyzer/models.py && sed -n 140,175p src/log_analyzer/models.py && grep -n "_new_finding\|from_events" -r src
+```
+
+<details><summary>output</summary>
+
+```
+"""Core domain model: normalized events, findings and incidents.
+
+Design notes
+------------
+* ``LogEvent`` is the *only* thing detectors see. Parsers are responsible for
+  mapping source-specific formats into it, which keeps detectors format-agnostic
+  (a brute-force rule works the same for SSH, HTTP or a future VPN log).
+* Timestamps are always timezone-aware UTC. Comparing naive and aware datetimes
+  raises at runtime in Python, so enforcing this at the boundary prevents a
+  whole class of correlation bugs.
+* ``Finding`` is mutable because detectors aggregate many events into one
+  finding (one alert per burst, not one alert per line - alert fatigue is a
+  real operational cost).
+"""
+
+from __future__ import annotations
+
+import enum
+import hashlib
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+# Event fields that live on the dataclass itself; everything else is looked up
+… (52 more lines)
+```
+
+</details>
+
+- **Bash** — Store slim event summaries in detector windows
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+warning: in the working copy of 'src/log_analyzer/detectors/base.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/log_analyzer/detectors/matching.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/log_analyzer/detectors/sequence.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/log_analyzer/detectors/threshold.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/log_analyzer/models.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/log_analyzer/pipeline.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/log_analyzer/textutil.py', LF will be replaced by CRLF the next time Git touches it
+ src/log_analyzer/detectors/base.py      |  4 +--
+ src/log_analyzer/detectors/matching.py  | 35 +++++++++++++++++++--
+ src/log_analyzer/detectors/sequence.py  |  6 ++--
+ src/log_analyzer/detectors/threshold.py | 26 +++++++--------
+ src/log_analyzer/models.py              | 56 +++++++++++++++++++++++++++++++--
+ src/log_analyzer/pipeline.py            | 55 +++++++++++++++++++++++++++-----
+ src/log_analyzer/textutil.py            |  3 ++
+ 7 files changed, 153 insertions(+), 32 deletions(-)
+events=400000 best=7.84s rate=51,037/s peak=15.4MB findings=2278 incidents=0 fingerprint=9e610645428d
+```
+
+</details>
+
+- **Bash** — Measure retained bytes per held window event
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python - "$B/data" <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+full LogEvent held: 955 B/event   EventSummary held: 226 B/event
+```
+
+</details>
+
+### Assistant
+
+The window now holds 226 bytes per event instead of 955, 4.2× less. On to tests and lint:
+
+- **Plan** — progress update
+
+- **Bash** — Run tests, lint, types; read conftest helpers
+
+```bash
+.venv/Scripts/python -m pytest -q -x 2>&1 | tail -5; .venv/Scripts/ruff check src tests; .venv/Scripts/ruff format --check src tests; .venv/Scripts/mypy 2>&1 | tail -3; sed -n 1,80p tests/conftest.py
+```
+
+<details><summary>output</summary>
+
+```
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+........................................................................ [ 87%]
+..........................................                               [100%]
+330 passed, 4 deselected in 2.88s
+All checks passed!
+43 files already formatted
+Success: no issues found in 25 source files
+"""Shared fixtures and builders.
+
+Builders (``make_event``, ``make_rule``) keep tests focused on the behaviour
+under test instead of on constructing domain objects - and mean a model change
+touches one helper, not 200 tests.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from log_analyzer.config import AppConfig, load_config
+… (63 more lines)
+```
+
+</details>
+
+### Assistant
+
+All 330 existing tests, lint and mypy pass unchanged. Adding tests for the new code:
+
+- **Bash** — See how detector tests construct detectors
+
+```bash
+grep -n "def _threshold\|def _build\|Detector(\|DetectorSettings" tests/unit/test_detectors.py | head -8 && sed -n 1,45p tests/unit/test_detectors.py
+```
+
+<details><summary>output</summary>
+
+```
+17:    DetectorSettings,
+26:SETTINGS = DetectorSettings(max_evidence=3, max_tracked_keys=1000)
+58:    return ThresholdDetector(make_rule(), {**base, **params}, SETTINGS)
+114:        detector = ThresholdDetector(
+148:    return SignatureDetector(make_rule(), {**base, **params}, SETTINGS)
+183:        detector = SignatureDetector(make_rule(), {"match": {"status": 429}}, SETTINGS)
+193:        detector = SignatureDetector(
+196:            DetectorSettings(max_field_length=10),
+"""Detector behaviour: thresholds, windows, aggregation, bounded state.
+
+Boundary-value analysis is applied systematically: for every threshold/window we
+test N-1 (no alert), N (alert) and the window edge (exactly W seconds apart).
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+
+from log_analyzer.detectors import (
+    BoundedStateStore,
+    DetectorConfigError,
+    DetectorSettings,
+… (27 more lines)
+```
+
+</details>
+
+- **Write** `~\Elisity-Log-Analyzer\tests\unit\test_performance_optimizations.py`
+
+- **Bash** — Run new optimization tests
+
+```bash
+.venv/Scripts/python -m pytest -q tests/unit/test_performance_optimizations.py 2>&1 | tail -15
+```
+
+<details><summary>output</summary>
+
+```
+................                                                         [100%]
+16 passed in 0.96s
+```
+
+</details>
+
+### Assistant
+
+All 16 new tests pass. Running the full checks plus the perf suite:
+
+- **Bash** — Run lint, types, full tests with coverage, and perf suite
+
+```bash
+.venv/Scripts/ruff check src tests && .venv/Scripts/ruff format src tests && .venv/Scripts/mypy 2>&1 | tail -1 && .venv/Scripts/python -m pytest -q --cov 2>&1 | grep -E "passed|failed|TOTAL|Required" ; .venv/Scripts/python -m pytest -q -m perf -s -p no:randomly 2>&1 | grep -iE "events/s|MB|passed|failed" | head
+```
+
+<details><summary>output</summary>
+
+```
+PLC0415 `import` should be at the top-level of a file
+   --> tests\unit\test_performance_optimizations.py:107:5
+    |
+105 | # --------------------------------------------------------------- decode_url
+106 | def _slow_decode(value: str) -> str:
+107 |     from urllib.parse import unquote_plus
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+108 |
+109 |     current = value
+    |
+
+Found 1 error.
+300000 events in 6.20s -> 48,359 events/s
+peak memory: 75k lines=5.9MB  300k lines=9.7MB
+4 passed, 346 deselected in 45.04s
+```
+
+</details>
+
+- **Bash** — Fix import placement and rerun all checks
+
+```bash
+f=tests/unit/test_performance_optimizations.py && sed -i '/^    from urllib.parse import unquote_plus$/,+1d' $f && sed -i 's/^from typing import Any$/from typing import Any\nfrom urllib.parse import unquote_plus/' $f && .venv/Scripts/ruff check src tests && .venv/Scripts/ruff format src tests && .venv/Scripts/mypy 2>&1 | tail -1 && .venv/Scripts/python -m pytest -q --cov 2>&1 | grep -E "passed|fai
+```
+
+<details><summary>output</summary>
+
+```
+All checks passed!
+44 files left unchanged
+Success: no issues found in 25 source files
+TOTAL                                        1769     51    476     28    96%
+Required test coverage of 90.0% reached. Total coverage: 96.30%
+346 passed, 4 deselected in 3.28s
+[This command modified 1 file you've previously read: tests\unit\test_performance_optimizations.py. Call Read before editing.]
+```
+
+</details>
+
+- **Plan** — progress update
+
+- **Bash** — Find perf numbers and doc references to update
+
+```bash
+grep -rnE "38[,.]?[0-9]*k|38,?000|events/s|10\.8 ?MB|7\.0 ?MB|11 ?MB" README.md docs | grep -v ai-transcript; ls docs; grep -n "docs/0" README.md | head -20; cat Dockerfile | head -30; grep -n "max_tracked_keys\|window_seconds" src/log_analyzer/rules/default_rules.yaml | sort | uniq -c | head -20
+```
+
+<details><summary>output</summary>
+
+```
+README.md:33:  state: ~38k events/s per core, **7 MB → 11 MB peak memory for 75k → 300k lines**.
+README.md:191:RE2/Go hot path if > 50k events/s/core is required. Full plan: [docs/05-implementation-plan.md](docs/05-implementation-plan.md).
+docs/01-requirements-analysis.md:53:| N1 Performance | ≥ 10k events/s single core (measured ~38k/s) | precompiled regexes, single pass |
+docs/03-architecture.md:105:- Measured: **~38 k events/s** on one core (300 k-line mixed file, 14 rules); peak memory
+docs/03-architecture.md:106:  **7 MB @ 75 k lines vs 11 MB @ 300 k lines** — sublinear, as designed.
+docs/04-test-strategy.md:89:| Throughput, 300 k mixed lines | > 10 k events/s | ~38 k events/s |
+docs/04-test-strategy.md:90:| Memory scaling 75 k → 300 k lines | peak ratio < 2.5× | 7.0 → 10.8 MB (1.5×) |
+docs/05-implementation-plan.md:50:| Metrics (Prometheus): events/s, malformed ratio, evictions, rule latency | Operate it | S | — |
+docs/06-quality-review.md:48:- Single process, single core: ~38 k events/s. Horizontal scaling needs partitioning by entity
+docs/adr/0001-python-and-minimal-dependencies.md:15:**Consequences.** ~40k events/s/core — fine for batch and moderate streaming; very high
+docs/adr/0003-streaming-merge-and-bounded-state.md:14:expiry (amortized O(1): LRU order equals time order in a sorted stream) brought it to 7 → 11 MB.
+01-requirements-analysis.md
+02-threat-analysis.md
+03-architecture.md
+04-test-strategy.md
+05-implementation-plan.md
+06-quality-review.md
+AI_USAGE.md
+adr
+ai-transcript
+15:> **Reviewers, start here:** [threat analysis of the sample logs](docs/02-threat-analysis.md) →
+16:> [architecture](docs/03-architecture.md) → [test strategy](docs/04-test-strategy.md) →
+17:> [QE self-review: defects I found in my own code](docs/06-quality-review.md) →
+129:Details, trade-offs and the Python vs. Go vs. Java comparison: [docs/03-architecture.md](docs/03-architecture.md).
+176:entity must stay silent. Strategy, risk matrix and traceability: [docs/04-test-strategy.md](docs/04-test-strategy.md).
+… (27 more lines)
+```
+
+</details>
+
+- **Bash** — Profile stage split and measure gzip ratio
+
+```bash
+B=~/AppData/Local/Temp/claude/s/183871928062/scratchpad/bench; cd ~/Elisity-Log-Analyzer && .venv/Scripts/python $B/bench.py $B/data profile 2>&1 | grep -E "pipeline.py.*\((run|_dispatch|_stream)\)|correlat|finalize|parsers.*parse\)|iter_lines|heapq.py" | head -12 | sed 's|~\\Elisity-Log-Analyzer\\src\\log_analyzer\\||'; .venv/Scripts/python - "$B/data" <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+1    0.248    0.248   27.439   27.439 pipeline.py:167(run)
+   400000    0.896    0.000   20.454    0.000 pipeline.py:205(_dispatch)
+   400001    0.343    0.000    6.715    0.000 ~\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\heapq.py:330(merge)
+   400002    0.383    0.000    6.256    0.000 pipeline.py:270(_stream)
+   300000    1.192    0.000    3.827    0.000 parsers\web_access.py:88(parse)
+   400104    0.601    0.000    1.083    0.000 ingest.py:73(iter_lines)
+   100000    0.245    0.000    0.908    0.000 parsers\auth_syslog.py:83(parse)
+   300000    1.192    0.000    3.827    0.000 parsers\web_access.py:88(parse)
+   400000    0.896    0.000   20.454    0.000 pipeline.py:205(_dispatch)
+   400104    0.601    0.000    1.083    0.000 ingest.py:73(iter_lines)
+web.log 24.1MB -> 2.56MB  ratio 9.4x  avg line 80B
+auth.log 9.7MB -> 1.11MB  ratio 8.7x  avg line 97B
+```
+
+</details>
+
+- **Bash** — Measure per-key state cost per detector
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+WEB-002 SequenceDetector keys 0 0 B per distinct source
+WEB-004 SignatureDetector keys 0 0 B per distinct source
+AUTH-001 ThresholdDetector keys 50000 1297 B per distinct source
+AUTH-003 SequenceDetector keys 50000 1113 B per distinct source
+53:    type: threshold	71:    type: threshold
+92:    type: sequence	114:    type: signature
+134:    type: signature	161:    type: threshold
+178:    type: threshold	200:    type: sequence
+223:    type: signature	251:    type: signature
+274:    type: signature	295:    type: threshold
+316:    type: signature	333:    type: threshold
+```
+
+</details>
+
+- **Write** `~\Elisity-Log-Analyzer\docs\07-cost-and-scalability.md`
+
+- **Plan** — progress update
+
+- **Bash** — Read lines to update in README and docs
+
+```bash
+sed -n 12,20p README.md; sed -n 28,36p README.md; sed -n 185,195p README.md; sed -n 100,108p docs/03-architecture.md; sed -n 45,50p docs/06-quality-review.md; ls tests/unit
+```
+
+<details><summary>output</summary>
+
+````
+Kill chain: Credential Access -> Initial Access
+```
+
+> **Reviewers, start here:** [threat analysis of the sample logs](docs/02-threat-analysis.md) →
+> [architecture](docs/03-architecture.md) → [test strategy](docs/04-test-strategy.md) →
+> [QE self-review: defects I found in my own code](docs/06-quality-review.md) →
+> [AI usage](docs/AI_USAGE.md).
+
+---
+  catches typos.
+- **Handles the traps.** The malformed line is reported, not fatal; `O'Brien` is not SQL injection;
+  `deploy`'s routine `sudo systemctl` is not flagged; URLs with raw spaces parse correctly;
+  the year-less syslog timeline is aligned with the web log automatically.
+- **Built for volume.** End-to-end streaming (`heapq.merge` over generators), TTL + LRU bounded
+  state: ~38k events/s per core, **7 MB → 11 MB peak memory for 75k → 300k lines**.
+- **Hardened against its own input.** Bounded line reads, ReDoS budgets, terminal-escape
+  sanitization, encoded-payload normalization, `yaml.safe_load`, fuzzing with Hypothesis.
+- **Tested like a product.** 330 tests (unit, integration, negative, security) + perf suite,
+
+## Future improvements
+
+Continuous mode (tail/Kafka) with window-close flushing and checkpoints · bounded reorder buffer ·
+Sigma rule import · SARIF/CEF/webhook outputs · GeoIP/ASN/threat-intel enrichment ·
+Prometheus metrics · precision/recall harness on a labelled corpus · per-rule YAML test cases ·
+RE2/Go hot path if > 50k events/s/core is required. Full plan: [docs/05-implementation-plan.md](docs/05-implementation-plan.md).
+… (29 more lines)
+````
+
+</details>
+
+- **Bash** — Update README and docs with new numbers and link
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+README.md:171:pytest                         # 330 tests: unit, integration, negative, security (~4 s)
+```
+
+</details>
+
+- **Bash** — Fix test count, rerun sample and suite, show status
+
+```bash
+sed -i 's/# 330 tests: unit, integration, negative, security (~4 s)/# 346 tests: unit, integration, negative, security (~4 s)/' README.md && grep -n "test_performance\|test_matching.py" README.md docs/04-test-strategy.md | head -5; .venv/Scripts/log-analyzer examples/logs/webserver.log examples/logs/auth.log --format json > ~/AppData/Local/Temp/claude/s/183871928062/scratchpad/new.json; echo "exit
+```
+
+<details><summary>output</summary>
+
+```
+exit 0
+346 passed, 4 deselected in 4.17s
+ M README.md
+ M docs/01-requirements-analysis.md
+ M docs/03-architecture.md
+ M docs/04-test-strategy.md
+ M docs/06-quality-review.md
+ M src/log_analyzer/detectors/base.py
+ M src/log_analyzer/detectors/matching.py
+ M src/log_analyzer/detectors/sequence.py
+ M src/log_analyzer/detectors/threshold.py
+ M src/log_analyzer/models.py
+ M src/log_analyzer/pipeline.py
+ M src/log_analyzer/textutil.py
+?? docs/07-cost-and-scalability.md
+?? tests/unit/test_performance_optimizations.py
+```
+
+</details>
+
+### Assistant
+
+Last check: the sample-log report should match the committed `examples/sample-report.json`, apart from timestamps and paths.
+
+- **Bash** — Compare sample report with committed example
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+identical findings/incidents: False
+```
+
+</details>
+
+- **Bash** — Show exact differences between reports
+
+```bash
+.venv/Scripts/python - <<'EOF' …
+```
+
+<details><summary>output</summary>
+
+```
+.findings[0].evidence[0].file | examples/logs/webserver.log | examples\logs\webserver.log
+.findings[0].evidence[1].file | examples/logs/webserver.log | examples\logs\webserver.log
+.findings[1].evidence[0].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[0].evidence[0].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[0].evidence[1].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[0].evidence[2].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[0].evidence[3].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[0].evidence[4].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[1].evidence[0].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[1].evidence[1].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[1].evidence[2].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[1].evidence[3].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[1].evidence[4].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[2].evidence[0].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[2].evidence[1].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[2].evidence[2].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[2].evidence[3].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[0].findings[3].evidence[0].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[3].evidence[1].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[3].evidence[2].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[3].evidence[3].file | examples/logs/webserver.log | examples\logs\webserver.log
+.incidents[0].findings[4].evidence[0].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[1].findings[0].evidence[0].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[1].findings[0].evidence[1].file | examples/logs/auth.log | examples\logs\auth.log
+.incidents[1].findings[0].evidence[2].file | examples/logs/auth.log | examples\logs\auth.log
+… (24 more lines)
+```
+
+</details>
+
+### Assistant
+
+The only differences are Windows `\` versus `/` in file paths (the committed example was normalized to `/`). Every finding, incident and evidence line is identical.
+
+- **Wrap-up** — The cost and scalability review is written, and three optimizations are in: about 18% more events/s and 4.2× less window memory per event, with identical findings. All 346 tests, lint and mypy pass. Nothing is committed or pushed yet.
+
+### Assistant
+
+I wrote the cost and scalability review and made three optimizations, each measured. Findings are identical before and after, checked with a fingerprint of every finding on a 400k-event benchmark and with the sample logs. All 346 tests pass, coverage is 96%, and ruff and mypy are clean. Nothing is committed or pushed yet.
+
+The review is in [docs/07-cost-and-scalability.md](docs/07-cost-and-scalability.md).
+
+**Main conclusions**
+- **Compute is cheap below about 1 billion events a day.** One core handles about 48–51k events/s, so 100M events a day needs about 35 CPU-minutes.
+- **The biggest avoidable cost is re-reading.** A job that runs every 15 minutes over the current day's log reads about 48× the daily volume. Remembering where the last run stopped removes that. It's the top recommendation and isn't built yet.
+- **After that, cost comes from log storage and retention, and from network traffic.** Compressed logs are 9.4× smaller (measured). Running detection close to the logs and shipping only findings saves network transfer.
+- **The worst case is a flood of spoofed IPs.** Each tracked source costs about 1.2 KB per rule, so filling the 100k-source limit on the 8 rules that keep state uses about 1 GB. Size containers for that, not for average traffic.
+- **The scaling roadmap has five stages:** run by hand → scheduled batch → one continuous agent → workers split by source IP over a message bus → a stream-processing platform. Each stage says when to move to the next.
+
+**What changed in the code**
+
+| Change | Result |
+|---|---|
+| Each event only goes to rules for its type (web or auth); worked out from the rule's own `match` block | +14% speed |
+| Skip URL decoding when there's nothing to decode | +2% speed |
+| Detection windows keep a slim copy of each event | 955 → 226 bytes per held event (4.2× less) |
+
+The rule routing gained less than I expected. The rules it skips were already rejecting events cheaply, and about 75% of the time still goes to Python overhead while checking rules that do apply. The doc says this and explains why the change is still worth keeping: routing also makes it safe to process web and auth logs in separate processes.
+
+The README and docs 01, 03, 04 and 06 now show the new numbers (48k events/s, 5.9 / 9.7 MB peak memory). The review is also in the README's reviewer reading list. Some numbers in the doc are estimates and are labelled: line size, peak traffic as 10× average, and the gains of options I didn't build.
