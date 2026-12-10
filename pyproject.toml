@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "security-log-analyzer"
+version = "1.0.0"
+description = "Streaming, rule-driven security log analyzer with cross-source incident correlation."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Assessment candidate" }]
+keywords = ["security", "logs", "siem", "detection", "cli"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Environment :: Console",
+]
+# Single runtime dependency on purpose: PyYAML (safe_load only) for human-editable rules.
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "hypothesis>=6.100",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "types-PyYAML>=6.0",
+]
+
+[project.scripts]
+log-analyzer = "log_analyzer.cli:entrypoint"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/log_analyzer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not perf'"
+markers = [
+    "perf: performance / scalability tests (run with: pytest -m perf)",
+    "security: adversarial-input tests",
+    "integration: end-to-end tests that exercise the CLI and real files",
+]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["log_analyzer"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "PL", "PT", "C4", "RET"]
+ignore = [
+    "PLR0913", # explicit constructor args are clearer than kwargs bags here
+    "PLR0911", # flat validation / dispatch functions read better than nested helpers
+    "PLR0912",
+    "PLR2004", # magic values are fine in tests and well-named constants elsewhere
+    "S101",    # assert is used in tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLR", "N802", "E501"]  # long literal log lines read better unwrapped
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+packages = ["log_analyzer"]

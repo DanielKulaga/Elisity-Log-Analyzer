@@ -1,0 +1,163 @@
+====================================================================================================
+ SECURITY LOG ANALYSIS REPORT
+====================================================================================================
+ Inputs: 2 file(s), 44 events analyzed, 14 rules, 0.005s
+ Syslog year: 2025 (inferred from webserver.log)
+ Result: 4 incident(s), 2 standalone finding(s)
+ By severity: CRITICAL: 1  HIGH: 3  MEDIUM: 2  LOW: 0  INFO: 0
+
+----------------------------------------------------------------------------------------------------
+ INCIDENTS (correlated findings, highest priority first)
+----------------------------------------------------------------------------------------------------
+
+ #1 [CRITICAL] Account takeover following credential attack  (INC-aa959ea9d7, confidence: high)
+     When:       2025-07-03 10:00:03 -> 10:00:07 UTC
+     Entities:   src_ip=10.0.0.50  user=admin
+     Sources:    auth, web_access
+     Kill chain: Credential Access -> Initial Access
+     Also:       Multi-vector attack from a single source
+     Timeline:
+       [CRITICAL] AUTH-003  SSH login succeeded after repeated failures  [T1078]
+           2025-07-03 10:00:03 -> 10:00:07 UTC  events=5  confidence=high  entity=src_ip=10.0.0.50
+           4 failures before success
+           > auth.log:1  Jul  3 10:00:03 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52341 ssh2
+           > auth.log:2  Jul  3 10:00:04 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52342 ssh2
+           > auth.log:3  Jul  3 10:00:05 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52343 ssh2
+             ... 2 more event(s)
+       [CRITICAL] WEB-002  Web login succeeded after repeated failures  [T1078]
+           2025-07-03 10:00:03 -> 10:00:07 UTC  events=5  confidence=high  entity=src_ip=10.0.0.50
+           4 failures before success
+           > webserver.log:3  10.0.0.50 - - [03/Jul/2025:10:00:03 +0000] "POST /login HTTP/1.1" 401 54
+           > webserver.log:4  10.0.0.50 - - [03/Jul/2025:10:00:04 +0000] "POST /login HTTP/1.1" 401 54
+           > webserver.log:5  10.0.0.50 - - [03/Jul/2025:10:00:05 +0000] "POST /login HTTP/1.1" 401 54
+             ... 2 more event(s)
+       [HIGH    ] AUTH-001  SSH password brute force  [T1110.001]
+           2025-07-03 10:00:03 -> 10:00:06 UTC  events=4  confidence=high  entity=src_ip=10.0.0.50
+           > auth.log:1  Jul  3 10:00:03 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52341 ssh2
+           > auth.log:2  Jul  3 10:00:04 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52342 ssh2
+           > auth.log:3  Jul  3 10:00:05 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52343 ssh2
+             ... 1 more event(s)
+       [HIGH    ] WEB-001  Web login brute force  [T1110.001]
+           2025-07-03 10:00:03 -> 10:00:06 UTC  events=4  confidence=high  entity=src_ip=10.0.0.50
+           > webserver.log:3  10.0.0.50 - - [03/Jul/2025:10:00:03 +0000] "POST /login HTTP/1.1" 401 54
+           > webserver.log:4  10.0.0.50 - - [03/Jul/2025:10:00:04 +0000] "POST /login HTTP/1.1" 401 54
+           > webserver.log:5  10.0.0.50 - - [03/Jul/2025:10:00:05 +0000] "POST /login HTTP/1.1" 401 54
+             ... 1 more event(s)
+       [MEDIUM  ] AUTH-004  Password login to privileged account  [T1078.003]
+           2025-07-03 10:00:07 -> 10:00:07 UTC  events=1  confidence=medium  entity=src_ip=10.0.0.50
+           > auth.log:5  Jul  3 10:00:07 server sshd[1234]: Accepted password for admin from 10.0.0.50 port 52345 ssh2
+     Recommended actions:
+       - Treat the account as compromised: terminate its sessions, rotate credentials, review commands executed after the login, and check for persistence (authorized_keys, cron).
+       - Invalidate the session, force a password reset for the affected account and review its activity after login.
+       - Block or rate-limit the source (fail2ban/sshd MaxAuthTries), disable SSH password authentication in favour of keys, and review whether any attempt succeeded.
+       - Add per-account and per-IP throttling / CAPTCHA, enable MFA, and check whether any attempt from the source succeeded.
+       - Enforce key-based auth (PasswordAuthentication no) and PermitRootLogin no; use named accounts plus sudo for attribution.
+
+ #2 [HIGH] Multi-vector attack from a single source  (INC-0876788f0f, confidence: high)
+     When:       2025-07-03 10:00:09 -> 10:00:12 UTC
+     Entities:   src_ip=203.0.113.5  user=root, test, ubuntu
+     Sources:    auth, web_access
+     Kill chain: Credential Access -> Reconnaissance -> Initial Access
+     Also:       Reconnaissance / vulnerability scanning
+     Timeline:
+       [HIGH    ] AUTH-001  SSH password brute force  [T1110.001]
+           2025-07-03 10:00:09 -> 10:00:11 UTC  events=3  confidence=high  entity=src_ip=203.0.113.5
+           > auth.log:6  Jul  3 10:00:09 server sshd[1235]: Failed password for invalid user test from 203.0.113.5 port 44123 ssh2
+           > auth.log:7  Jul  3 10:00:10 server sshd[1235]: Failed password for invalid user root from 203.0.113.5 port 44124 ssh2
+           > auth.log:8  Jul  3 10:00:11 server sshd[1235]: Failed password for invalid user ubuntu from 203.0.113.5 port 44125 ssh2
+       [MEDIUM  ] AUTH-002  SSH username enumeration / password spraying  [T1110.003]
+           2025-07-03 10:00:09 -> 10:00:11 UTC  events=3  confidence=high  entity=src_ip=203.0.113.5
+           distinct user: root, test, ubuntu
+           > auth.log:6  Jul  3 10:00:09 server sshd[1235]: Failed password for invalid user test from 203.0.113.5 port 44123 ssh2
+           > auth.log:7  Jul  3 10:00:10 server sshd[1235]: Failed password for invalid user root from 203.0.113.5 port 44124 ssh2
+           > auth.log:8  Jul  3 10:00:11 server sshd[1235]: Failed password for invalid user ubuntu from 203.0.113.5 port 44125 ssh2
+       [MEDIUM  ] WEB-006  Forced browsing / content discovery  [T1595.003]
+           2025-07-03 10:00:09 -> 10:00:12 UTC  events=4  confidence=medium  entity=src_ip=203.0.113.5
+           distinct path_decoded: /admin, /admin/, /admin/../../../etc/passwd, /admin/config
+           > webserver.log:9  203.0.113.5 - - [03/Jul/2025:10:00:09 +0000] "GET /admin HTTP/1.1" 403 128
+           > webserver.log:10  203.0.113.5 - - [03/Jul/2025:10:00:10 +0000] "GET /admin/ HTTP/1.1" 403 128
+           > webserver.log:11  203.0.113.5 - - [03/Jul/2025:10:00:11 +0000] "GET /admin/config HTTP/1.1" 403 128
+             ... 1 more event(s)
+       [HIGH    ] WEB-004  Path traversal attempt  [T1190]
+           2025-07-03 10:00:12 -> 10:00:12 UTC  events=1  confidence=high  entity=src_ip=203.0.113.5
+           patterns: dot-dot-slash, unix-system-file
+           status: 400
+           > webserver.log:12  203.0.113.5 - - [03/Jul/2025:10:00:12 +0000] "GET /admin/../../../etc/passwd HTTP/1.1" 400 0
+     Recommended actions:
+       - Block or rate-limit the source (fail2ban/sshd MaxAuthTries), disable SSH password authentication in favour of keys, and review whether any attempt succeeded.
+       - Verify the request was rejected (4xx) and that no file contents were returned; block the source and review the application's path canonicalization.
+       - Block the source, ensure default/system accounts cannot log in remotely, and alert on repeat activity from the same ASN.
+       - Block or tarpit the source; review exposed admin interfaces (/admin, /phpmyadmin) and move them behind VPN/SSO.
+
+ #3 [MEDIUM] Reconnaissance / vulnerability scanning  (INC-67062d8de9, confidence: high)
+     When:       2025-07-03 10:00:18 -> 10:00:19 UTC
+     Entities:   src_ip=172.16.0.20
+     Sources:    web_access
+     Kill chain: Reconnaissance
+     Timeline:
+       [MEDIUM  ] WEB-006  Forced browsing / content discovery  [T1595.003]
+           2025-07-03 10:00:18 -> 10:00:19 UTC  events=6  confidence=medium  entity=src_ip=172.16.0.20
+           distinct path_decoded: /.env, /admin, /administrator, /config.php, /phpmyadmin, /wp-admin
+           > webserver.log:19  172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] "GET /admin HTTP/1.1" 403 128
+           > webserver.log:20  172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] "GET /phpmyadmin HTTP/1.1" 404 0
+           > webserver.log:21  172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] "GET /wp-admin HTTP/1.1" 404 0
+             ... 3 more event(s)
+       [MEDIUM  ] WEB-005  Sensitive file probe  [T1595.003]
+           2025-07-03 10:00:19 -> 10:00:19 UTC  events=2  confidence=high  entity=src_ip=172.16.0.20
+           patterns: dotfile-secret, app-config
+           status: 404
+           > webserver.log:23  172.16.0.20 - - [03/Jul/2025:10:00:19 +0000] "GET /.env HTTP/1.1" 404 0
+           > webserver.log:24  172.16.0.20 - - [03/Jul/2025:10:00:19 +0000] "GET /config.php HTTP/1.1" 404 0
+     Recommended actions:
+       - Block or tarpit the source; review exposed admin interfaces (/admin, /phpmyadmin) and move them behind VPN/SSO.
+       - Confirm none returned 200; ensure dotfiles and config files are denied at the web server.
+
+ #4 [MEDIUM] Automated API abuse (rate limit triggered)  (INC-8096dfeee5, confidence: high)
+     When:       2025-07-03 10:00:23 -> 10:00:24 UTC
+     Entities:   path=/api/users  src_ip=10.0.0.99
+     Sources:    web_access
+     Kill chain: Impact
+     Timeline:
+       [MEDIUM  ] WEB-008  Burst of state-changing requests  [T1499.003]
+           2025-07-03 10:00:23 -> 10:00:24 UTC  events=5  confidence=medium  entity=path=/api/users  src_ip=10.0.0.99
+           > webserver.log:28  10.0.0.99 - - [03/Jul/2025:10:00:23 +0000] "POST /api/users HTTP/1.1" 200 54
+           > webserver.log:29  10.0.0.99 - - [03/Jul/2025:10:00:23 +0000] "POST /api/users HTTP/1.1" 200 54
+           > webserver.log:30  10.0.0.99 - - [03/Jul/2025:10:00:23 +0000] "POST /api/users HTTP/1.1" 200 54
+             ... 2 more event(s)
+       [LOW     ] WEB-007  Rate limit enforced (HTTP 429)  [T1499.003]
+           2025-07-03 10:00:24 -> 10:00:24 UTC  events=1  confidence=high  entity=src_ip=10.0.0.99
+           path: /api/users
+           > webserver.log:32  10.0.0.99 - - [03/Jul/2025:10:00:24 +0000] "POST /api/users HTTP/1.1" 429 32
+     Recommended actions:
+       - Review the objects created/modified by the source; apply per-client quotas and bot protection on the endpoint.
+       - Check what was accepted *before* throttling kicked in (e.g. accounts created) and whether the limit is low enough for the endpoint.
+
+----------------------------------------------------------------------------------------------------
+ STANDALONE FINDINGS
+----------------------------------------------------------------------------------------------------
+
+ [HIGH    ] WEB-003  SQL injection attempt  [T1190]
+     2025-07-03 10:00:14 -> 10:00:16 UTC  events=2  confidence=high  entity=src_ip=10.0.0.88
+     patterns: union-select, stacked-query
+     path: /search
+     status: 200
+     > webserver.log:14  10.0.0.88 - - [03/Jul/2025:10:00:14 +0000] "GET /search?q=' UNION SELECT * FROM users-- HTTP/1.1" 200 54
+     > webserver.log:16  10.0.0.88 - - [03/Jul/2025:10:00:16 +0000] "GET /search?q=1; DROP TABLE users-- HTTP/1.1" 200 54
+     Action: Confirm parameterized queries on the endpoint, review DB logs for the timestamps, and block the source at the WAF.
+
+ [HIGH    ] PRIV-001  Sensitive command executed via sudo  [T1548.003]
+     2025-07-03 10:00:15 -> 10:00:15 UTC  events=1  confidence=medium  entity=user=johndoe
+     patterns: credential-store-access
+     command: /bin/cat /etc/shadow
+     run_as: root
+     > auth.log:9  Jul  3 10:00:15 server sudo: johndoe : TTY=pts/0 ; PWD=/home/johndoe ; USER=root ; COMMAND=/bin/cat /etc/shadow
+     Action: Confirm with the user/change ticket. If unexplained, assume credential theft: rotate local password hashes and restrict the user's sudoers entry to required commands.
+
+----------------------------------------------------------------------------------------------------
+ DATA QUALITY
+----------------------------------------------------------------------------------------------------
+ [OK ] examples/logs/webserver.log  format=web_access  lines=33  events=32  malformed=1  truncated=0
+        warning: 1 malformed line(s) skipped
+        line 26: line does not match Common/Combined Log Format | [MALFORMED ENTRY - system restart
+ [OK ] examples/logs/auth.log  format=auth_syslog  lines=12  events=12  malformed=0  truncated=0
+====================================================================================================

@@ -1,0 +1,131 @@
+# Example production rule file - shows how the default rules are *tuned* and
+# *extended* without touching code. Validate with:
+#
+#   log-analyzer --config configs/production.example.yaml --validate-config
+#
+# Differences from the built-in defaults (src/log_analyzer/rules/default_rules.yaml):
+#   * thresholds sized for real traffic instead of the 30-second sample
+#   * allow-listing of internal vulnerability scanners and monitoring (exclude + cidr)
+#   * an extra environment-specific rule (admin UI reachable from the internet)
+#   * larger state budget for a busy edge
+
+version: 1
+
+settings:
+  max_line_length: 16384
+  max_tracked_keys: 500000
+  max_evidence_per_finding: 20
+
+correlation:
+  entity_fields: [src_ip]
+  window_seconds: 1800
+  min_findings: 2
+  escalations:
+    - name: Account takeover following credential attack
+      require_tags: [account-compromise]
+      severity: critical
+      confidence_bump: 1
+    - name: Multi-vector attack from a single source
+      min_source_types: 2
+      severity: high
+      confidence_bump: 1
+
+rules:
+  - id: AUTH-001
+    title: SSH password brute force
+    type: threshold
+    severity: high
+    confidence: high
+    category: brute-force
+    tags: [brute-force, credential-access]
+    mitre: {tactic: Credential Access, technique: T1110.001}
+    description: Repeated failed SSH password authentications from one source.
+    recommendation: Block the source and disable SSH password authentication.
+    params:
+      match: {action: ssh_login, outcome: failure}
+      exclude:
+        - src_ip: {cidr: [10.20.0.0/16]}   # bastion network: owned by IAM alerting instead
+      group_by: [src_ip]
+      window_seconds: 300
+      threshold: 10
+
+  - id: AUTH-003
+    title: SSH login succeeded after repeated failures
+    type: sequence
+    severity: critical
+    confidence: high
+    category: account-compromise
+    tags: [account-compromise, brute-force]
+    mitre: {tactic: Initial Access, technique: T1078}
+    description: Successful SSH login preceded by repeated failures from the same source.
+    recommendation: Treat the account as compromised; rotate credentials and review the session.
+    params:
+      match: {action: ssh_login}
+      failure: {outcome: failure}
+      success: {outcome: success}
+      group_by: [src_ip]
+      window_seconds: 900
+      min_failures: 5
+
+  - id: WEB-003
+    title: SQL injection attempt
+    type: signature
+    severity: high
+    confidence: high
+    category: injection
+    tags: [sql-injection, initial-access]
+    mitre: {tactic: Initial Access, technique: T1190}
+    description: Request contains SQL injection syntax.
+    recommendation: Verify parameterized queries and block the source at the WAF.
+    params:
+      match: {action: http_request}
+      exclude:
+        - src_ip: {cidr: [10.99.0.0/24]}   # internal DAST scanner
+      field: target_decoded
+      patterns:
+        - {name: union-select, regex: '\bunion\b[\s/*+]+(all[\s/*+]+)?select\b'}
+        - {name: stacked-query, regex: ';\s*(drop|delete|insert|update|alter|create|truncate|exec)\s'}
+        - {name: time-based, regex: '\b(sleep|benchmark|pg_sleep)\s*\(|\bwaitfor\s+delay\b'}
+      group_by: [src_ip]
+      report_fields: [status, path]
+
+  - id: WEB-006
+    title: Forced browsing / content discovery
+    type: threshold
+    severity: medium
+    confidence: medium
+    category: reconnaissance
+    tags: [reconnaissance, forced-browsing]
+    mitre: {tactic: Reconnaissance, technique: T1595.003}
+    description: One source requested many distinct paths that were denied or not found.
+    recommendation: Block or tarpit the source.
+    params:
+      match:
+        action: http_request
+        status: {in: [400, 401, 403, 404, 405]}
+      exclude:
+        - user_agent: {iregex: '^(Pingdom|UptimeRobot|kube-probe)'}
+      group_by: [src_ip]
+      distinct_field: path_decoded
+      window_seconds: 300
+      threshold: 25
+
+  # Environment-specific rule: the admin UI must only be reached from the VPN range.
+  - id: CUSTOM-ADMIN-EXPOSURE
+    title: Admin interface accessed from outside the VPN
+    type: signature
+    severity: high
+    confidence: high
+    category: policy-violation
+    tags: [policy-violation, initial-access]
+    mitre: {tactic: Initial Access, technique: T1133, name: External Remote Services}
+    description: A request to /admin succeeded from an address outside the corporate VPN.
+    recommendation: Restrict /admin at the load balancer to the VPN CIDR.
+    params:
+      match:
+        action: http_request
+        path: {iregex: '^/admin(/|$)'}
+        status: {lt: 400}
+      exclude:
+        - src_ip: {cidr: [10.8.0.0/16]}
+      group_by: [src_ip]

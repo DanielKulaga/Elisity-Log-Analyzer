@@ -1,0 +1,1133 @@
+{
+  "schema_version": "1.0",
+  "tool_version": "1.0.0",
+  "generated_at": "2026-12-10T14:36:36.300946+00:00",
+  "duration_seconds": 0.0033,
+  "config_source": "<builtin>",
+  "syslog_year": {
+    "value": 2025,
+    "origin": "inferred from webserver.log"
+  },
+  "summary": {
+    "incidents": 4,
+    "standalone_findings": 2,
+    "by_severity": {
+      "critical": 1,
+      "high": 3,
+      "medium": 2,
+      "low": 0,
+      "info": 0
+    },
+    "events_analyzed": 44,
+    "rules_evaluated": 14
+  },
+  "incidents": [
+    {
+      "id": "INC-aa959ea9d7",
+      "title": "Account takeover following credential attack",
+      "severity": "critical",
+      "confidence": "high",
+      "first_seen": "2025-07-03T10:00:03+00:00",
+      "last_seen": "2025-07-03T10:00:07+00:00",
+      "entities": {
+        "src_ip": [
+          "10.0.0.50"
+        ],
+        "user": [
+          "admin"
+        ]
+      },
+      "source_types": [
+        "auth",
+        "web_access"
+      ],
+      "kill_chain": [
+        "Credential Access",
+        "Initial Access"
+      ],
+      "escalations": [
+        "Account takeover following credential attack",
+        "Multi-vector attack from a single source"
+      ],
+      "findings": [
+        {
+          "id": "F-03f134d74d",
+          "rule_id": "AUTH-003",
+          "title": "SSH login succeeded after repeated failures",
+          "description": "A successful SSH login preceded by multiple failures from the same source - the brute force most likely worked.",
+          "category": "account-compromise",
+          "severity": "critical",
+          "confidence": "high",
+          "tags": [
+            "account-compromise",
+            "brute-force"
+          ],
+          "mitre": {
+            "tactic": "Initial Access",
+            "technique": "T1078",
+            "name": "Valid Accounts"
+          },
+          "entities": {
+            "src_ip": "10.0.0.50"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.50"
+            ],
+            "user": [
+              "admin"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:03+00:00",
+          "last_seen": "2025-07-03T10:00:07+00:00",
+          "event_count": 5,
+          "source_types": [
+            "auth"
+          ],
+          "details": {
+            "failures_before_success": 4,
+            "window_seconds": 300,
+            "success_line": 5
+          },
+          "recommendation": "Treat the account as compromised: terminate its sessions, rotate credentials, review commands executed after the login, and check for persistence (authorized_keys, cron).",
+          "evidence": [
+            {
+              "file": "examples/logs/auth.log",
+              "line": 1,
+              "timestamp": "2025-07-03T10:00:03+00:00",
+              "raw": "Jul  3 10:00:03 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52341 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 2,
+              "timestamp": "2025-07-03T10:00:04+00:00",
+              "raw": "Jul  3 10:00:04 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52342 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 3,
+              "timestamp": "2025-07-03T10:00:05+00:00",
+              "raw": "Jul  3 10:00:05 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52343 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 4,
+              "timestamp": "2025-07-03T10:00:06+00:00",
+              "raw": "Jul  3 10:00:06 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52344 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 5,
+              "timestamp": "2025-07-03T10:00:07+00:00",
+              "raw": "Jul  3 10:00:07 server sshd[1234]: Accepted password for admin from 10.0.0.50 port 52345 ssh2"
+            }
+          ]
+        },
+        {
+          "id": "F-d14c55a993",
+          "rule_id": "WEB-002",
+          "title": "Web login succeeded after repeated failures",
+          "description": "A successful login preceded by multiple failed logins from the same source.",
+          "category": "account-compromise",
+          "severity": "critical",
+          "confidence": "high",
+          "tags": [
+            "account-compromise",
+            "brute-force"
+          ],
+          "mitre": {
+            "tactic": "Initial Access",
+            "technique": "T1078",
+            "name": "Valid Accounts"
+          },
+          "entities": {
+            "src_ip": "10.0.0.50"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.50"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:03+00:00",
+          "last_seen": "2025-07-03T10:00:07+00:00",
+          "event_count": 5,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "failures_before_success": 4,
+            "window_seconds": 300,
+            "success_line": 7
+          },
+          "recommendation": "Invalidate the session, force a password reset for the affected account and review its activity after login.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 3,
+              "timestamp": "2025-07-03T10:00:03+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:03 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 4,
+              "timestamp": "2025-07-03T10:00:04+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:04 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 5,
+              "timestamp": "2025-07-03T10:00:05+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:05 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 6,
+              "timestamp": "2025-07-03T10:00:06+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:06 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 7,
+              "timestamp": "2025-07-03T10:00:07+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:07 +0000] \"POST /login HTTP/1.1\" 200 3842"
+            }
+          ]
+        },
+        {
+          "id": "F-6d72df73f5",
+          "rule_id": "AUTH-001",
+          "title": "SSH password brute force",
+          "description": "Repeated failed SSH password authentications from one source.",
+          "category": "brute-force",
+          "severity": "high",
+          "confidence": "high",
+          "tags": [
+            "brute-force",
+            "credential-access"
+          ],
+          "mitre": {
+            "tactic": "Credential Access",
+            "technique": "T1110.001",
+            "name": "Brute Force: Password Guessing"
+          },
+          "entities": {
+            "src_ip": "10.0.0.50"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.50"
+            ],
+            "user": [
+              "admin"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:03+00:00",
+          "last_seen": "2025-07-03T10:00:06+00:00",
+          "event_count": 4,
+          "source_types": [
+            "auth"
+          ],
+          "details": {
+            "window_seconds": 60,
+            "threshold": 3,
+            "metric": "events",
+            "peak_metric": 4
+          },
+          "recommendation": "Block or rate-limit the source (fail2ban/sshd MaxAuthTries), disable SSH password authentication in favour of keys, and review whether any attempt succeeded.",
+          "evidence": [
+            {
+              "file": "examples/logs/auth.log",
+              "line": 1,
+              "timestamp": "2025-07-03T10:00:03+00:00",
+              "raw": "Jul  3 10:00:03 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52341 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 2,
+              "timestamp": "2025-07-03T10:00:04+00:00",
+              "raw": "Jul  3 10:00:04 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52342 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 3,
+              "timestamp": "2025-07-03T10:00:05+00:00",
+              "raw": "Jul  3 10:00:05 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52343 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 4,
+              "timestamp": "2025-07-03T10:00:06+00:00",
+              "raw": "Jul  3 10:00:06 server sshd[1234]: Failed password for admin from 10.0.0.50 port 52344 ssh2"
+            }
+          ]
+        },
+        {
+          "id": "F-01f0f7fd47",
+          "rule_id": "WEB-001",
+          "title": "Web login brute force",
+          "description": "Repeated failed POSTs to a login endpoint from one source.",
+          "category": "brute-force",
+          "severity": "high",
+          "confidence": "high",
+          "tags": [
+            "brute-force",
+            "credential-access"
+          ],
+          "mitre": {
+            "tactic": "Credential Access",
+            "technique": "T1110.001",
+            "name": "Brute Force: Password Guessing"
+          },
+          "entities": {
+            "src_ip": "10.0.0.50"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.50"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:03+00:00",
+          "last_seen": "2025-07-03T10:00:06+00:00",
+          "event_count": 4,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "window_seconds": 60,
+            "threshold": 3,
+            "metric": "events",
+            "peak_metric": 4
+          },
+          "recommendation": "Add per-account and per-IP throttling / CAPTCHA, enable MFA, and check whether any attempt from the source succeeded.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 3,
+              "timestamp": "2025-07-03T10:00:03+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:03 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 4,
+              "timestamp": "2025-07-03T10:00:04+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:04 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 5,
+              "timestamp": "2025-07-03T10:00:05+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:05 +0000] \"POST /login HTTP/1.1\" 401 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 6,
+              "timestamp": "2025-07-03T10:00:06+00:00",
+              "raw": "10.0.0.50 - - [03/Jul/2025:10:00:06 +0000] \"POST /login HTTP/1.1\" 401 54"
+            }
+          ]
+        },
+        {
+          "id": "F-11aecfb77f",
+          "rule_id": "AUTH-004",
+          "title": "Password login to privileged account",
+          "description": "Interactive password authentication to a privileged/shared account.",
+          "category": "policy-violation",
+          "severity": "medium",
+          "confidence": "medium",
+          "tags": [
+            "privileged-account",
+            "initial-access"
+          ],
+          "mitre": {
+            "tactic": "Initial Access",
+            "technique": "T1078.003",
+            "name": "Valid Accounts: Local Accounts"
+          },
+          "entities": {
+            "src_ip": "10.0.0.50"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.50"
+            ],
+            "user": [
+              "admin"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:07+00:00",
+          "last_seen": "2025-07-03T10:00:07+00:00",
+          "event_count": 1,
+          "source_types": [
+            "auth"
+          ],
+          "details": {},
+          "recommendation": "Enforce key-based auth (PasswordAuthentication no) and PermitRootLogin no; use named accounts plus sudo for attribution.",
+          "evidence": [
+            {
+              "file": "examples/logs/auth.log",
+              "line": 5,
+              "timestamp": "2025-07-03T10:00:07+00:00",
+              "raw": "Jul  3 10:00:07 server sshd[1234]: Accepted password for admin from 10.0.0.50 port 52345 ssh2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "INC-0876788f0f",
+      "title": "Multi-vector attack from a single source",
+      "severity": "high",
+      "confidence": "high",
+      "first_seen": "2025-07-03T10:00:09+00:00",
+      "last_seen": "2025-07-03T10:00:12+00:00",
+      "entities": {
+        "src_ip": [
+          "203.0.113.5"
+        ],
+        "user": [
+          "root",
+          "test",
+          "ubuntu"
+        ]
+      },
+      "source_types": [
+        "auth",
+        "web_access"
+      ],
+      "kill_chain": [
+        "Credential Access",
+        "Reconnaissance",
+        "Initial Access"
+      ],
+      "escalations": [
+        "Multi-vector attack from a single source",
+        "Reconnaissance / vulnerability scanning"
+      ],
+      "findings": [
+        {
+          "id": "F-e4ce0b2887",
+          "rule_id": "AUTH-001",
+          "title": "SSH password brute force",
+          "description": "Repeated failed SSH password authentications from one source.",
+          "category": "brute-force",
+          "severity": "high",
+          "confidence": "high",
+          "tags": [
+            "brute-force",
+            "credential-access"
+          ],
+          "mitre": {
+            "tactic": "Credential Access",
+            "technique": "T1110.001",
+            "name": "Brute Force: Password Guessing"
+          },
+          "entities": {
+            "src_ip": "203.0.113.5"
+          },
+          "related": {
+            "src_ip": [
+              "203.0.113.5"
+            ],
+            "user": [
+              "root",
+              "test",
+              "ubuntu"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:09+00:00",
+          "last_seen": "2025-07-03T10:00:11+00:00",
+          "event_count": 3,
+          "source_types": [
+            "auth"
+          ],
+          "details": {
+            "window_seconds": 60,
+            "threshold": 3,
+            "metric": "events",
+            "peak_metric": 3
+          },
+          "recommendation": "Block or rate-limit the source (fail2ban/sshd MaxAuthTries), disable SSH password authentication in favour of keys, and review whether any attempt succeeded.",
+          "evidence": [
+            {
+              "file": "examples/logs/auth.log",
+              "line": 6,
+              "timestamp": "2025-07-03T10:00:09+00:00",
+              "raw": "Jul  3 10:00:09 server sshd[1235]: Failed password for invalid user test from 203.0.113.5 port 44123 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 7,
+              "timestamp": "2025-07-03T10:00:10+00:00",
+              "raw": "Jul  3 10:00:10 server sshd[1235]: Failed password for invalid user root from 203.0.113.5 port 44124 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 8,
+              "timestamp": "2025-07-03T10:00:11+00:00",
+              "raw": "Jul  3 10:00:11 server sshd[1235]: Failed password for invalid user ubuntu from 203.0.113.5 port 44125 ssh2"
+            }
+          ]
+        },
+        {
+          "id": "F-540c726cb8",
+          "rule_id": "AUTH-002",
+          "title": "SSH username enumeration / password spraying",
+          "description": "One source tried several distinct non-existent accounts over SSH.",
+          "category": "user-enumeration",
+          "severity": "medium",
+          "confidence": "high",
+          "tags": [
+            "user-enumeration",
+            "reconnaissance",
+            "credential-access"
+          ],
+          "mitre": {
+            "tactic": "Credential Access",
+            "technique": "T1110.003",
+            "name": "Brute Force: Password Spraying"
+          },
+          "entities": {
+            "src_ip": "203.0.113.5"
+          },
+          "related": {
+            "src_ip": [
+              "203.0.113.5"
+            ],
+            "user": [
+              "root",
+              "test",
+              "ubuntu"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:09+00:00",
+          "last_seen": "2025-07-03T10:00:11+00:00",
+          "event_count": 3,
+          "source_types": [
+            "auth"
+          ],
+          "details": {
+            "window_seconds": 300,
+            "threshold": 3,
+            "metric": "distinct user",
+            "peak_metric": 3,
+            "distinct_values": [
+              "root",
+              "test",
+              "ubuntu"
+            ]
+          },
+          "recommendation": "Block the source, ensure default/system accounts cannot log in remotely, and alert on repeat activity from the same ASN.",
+          "evidence": [
+            {
+              "file": "examples/logs/auth.log",
+              "line": 6,
+              "timestamp": "2025-07-03T10:00:09+00:00",
+              "raw": "Jul  3 10:00:09 server sshd[1235]: Failed password for invalid user test from 203.0.113.5 port 44123 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 7,
+              "timestamp": "2025-07-03T10:00:10+00:00",
+              "raw": "Jul  3 10:00:10 server sshd[1235]: Failed password for invalid user root from 203.0.113.5 port 44124 ssh2"
+            },
+            {
+              "file": "examples/logs/auth.log",
+              "line": 8,
+              "timestamp": "2025-07-03T10:00:11+00:00",
+              "raw": "Jul  3 10:00:11 server sshd[1235]: Failed password for invalid user ubuntu from 203.0.113.5 port 44125 ssh2"
+            }
+          ]
+        },
+        {
+          "id": "F-38e39e8e97",
+          "rule_id": "WEB-006",
+          "title": "Forced browsing / content discovery",
+          "description": "One source requested many distinct paths that were denied or not found.",
+          "category": "reconnaissance",
+          "severity": "medium",
+          "confidence": "medium",
+          "tags": [
+            "reconnaissance",
+            "forced-browsing"
+          ],
+          "mitre": {
+            "tactic": "Reconnaissance",
+            "technique": "T1595.003",
+            "name": "Active Scanning: Wordlist Scanning"
+          },
+          "entities": {
+            "src_ip": "203.0.113.5"
+          },
+          "related": {
+            "src_ip": [
+              "203.0.113.5"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:09+00:00",
+          "last_seen": "2025-07-03T10:00:12+00:00",
+          "event_count": 4,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "window_seconds": 60,
+            "threshold": 4,
+            "metric": "distinct path_decoded",
+            "peak_metric": 4,
+            "distinct_values": [
+              "/admin",
+              "/admin/",
+              "/admin/../../../etc/passwd",
+              "/admin/config"
+            ]
+          },
+          "recommendation": "Block or tarpit the source; review exposed admin interfaces (/admin, /phpmyadmin) and move them behind VPN/SSO.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 9,
+              "timestamp": "2025-07-03T10:00:09+00:00",
+              "raw": "203.0.113.5 - - [03/Jul/2025:10:00:09 +0000] \"GET /admin HTTP/1.1\" 403 128"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 10,
+              "timestamp": "2025-07-03T10:00:10+00:00",
+              "raw": "203.0.113.5 - - [03/Jul/2025:10:00:10 +0000] \"GET /admin/ HTTP/1.1\" 403 128"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 11,
+              "timestamp": "2025-07-03T10:00:11+00:00",
+              "raw": "203.0.113.5 - - [03/Jul/2025:10:00:11 +0000] \"GET /admin/config HTTP/1.1\" 403 128"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 12,
+              "timestamp": "2025-07-03T10:00:12+00:00",
+              "raw": "203.0.113.5 - - [03/Jul/2025:10:00:12 +0000] \"GET /admin/../../../etc/passwd HTTP/1.1\" 400 0"
+            }
+          ]
+        },
+        {
+          "id": "F-9ec8d7b782",
+          "rule_id": "WEB-004",
+          "title": "Path traversal attempt",
+          "description": "Request attempts to escape the web root (including URL-encoded variants).",
+          "category": "path-traversal",
+          "severity": "high",
+          "confidence": "high",
+          "tags": [
+            "path-traversal",
+            "initial-access"
+          ],
+          "mitre": {
+            "tactic": "Initial Access",
+            "technique": "T1190",
+            "name": "Exploit Public-Facing Application"
+          },
+          "entities": {
+            "src_ip": "203.0.113.5"
+          },
+          "related": {
+            "src_ip": [
+              "203.0.113.5"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:12+00:00",
+          "last_seen": "2025-07-03T10:00:12+00:00",
+          "event_count": 1,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "matched_patterns": [
+              "dot-dot-slash",
+              "unix-system-file"
+            ],
+            "observed": {
+              "status": [
+                400
+              ]
+            }
+          },
+          "recommendation": "Verify the request was rejected (4xx) and that no file contents were returned; block the source and review the application's path canonicalization.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 12,
+              "timestamp": "2025-07-03T10:00:12+00:00",
+              "raw": "203.0.113.5 - - [03/Jul/2025:10:00:12 +0000] \"GET /admin/../../../etc/passwd HTTP/1.1\" 400 0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "INC-67062d8de9",
+      "title": "Reconnaissance / vulnerability scanning",
+      "severity": "medium",
+      "confidence": "high",
+      "first_seen": "2025-07-03T10:00:18+00:00",
+      "last_seen": "2025-07-03T10:00:19+00:00",
+      "entities": {
+        "src_ip": [
+          "172.16.0.20"
+        ]
+      },
+      "source_types": [
+        "web_access"
+      ],
+      "kill_chain": [
+        "Reconnaissance"
+      ],
+      "escalations": [
+        "Reconnaissance / vulnerability scanning"
+      ],
+      "findings": [
+        {
+          "id": "F-62bb435975",
+          "rule_id": "WEB-006",
+          "title": "Forced browsing / content discovery",
+          "description": "One source requested many distinct paths that were denied or not found.",
+          "category": "reconnaissance",
+          "severity": "medium",
+          "confidence": "medium",
+          "tags": [
+            "reconnaissance",
+            "forced-browsing"
+          ],
+          "mitre": {
+            "tactic": "Reconnaissance",
+            "technique": "T1595.003",
+            "name": "Active Scanning: Wordlist Scanning"
+          },
+          "entities": {
+            "src_ip": "172.16.0.20"
+          },
+          "related": {
+            "src_ip": [
+              "172.16.0.20"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:18+00:00",
+          "last_seen": "2025-07-03T10:00:19+00:00",
+          "event_count": 6,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "window_seconds": 60,
+            "threshold": 4,
+            "metric": "distinct path_decoded",
+            "peak_metric": 6,
+            "distinct_values": [
+              "/.env",
+              "/admin",
+              "/administrator",
+              "/config.php",
+              "/phpmyadmin",
+              "/wp-admin"
+            ]
+          },
+          "recommendation": "Block or tarpit the source; review exposed admin interfaces (/admin, /phpmyadmin) and move them behind VPN/SSO.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 19,
+              "timestamp": "2025-07-03T10:00:18+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] \"GET /admin HTTP/1.1\" 403 128"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 20,
+              "timestamp": "2025-07-03T10:00:18+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] \"GET /phpmyadmin HTTP/1.1\" 404 0"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 21,
+              "timestamp": "2025-07-03T10:00:18+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] \"GET /wp-admin HTTP/1.1\" 404 0"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 22,
+              "timestamp": "2025-07-03T10:00:18+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:18 +0000] \"GET /administrator HTTP/1.1\" 404 0"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 23,
+              "timestamp": "2025-07-03T10:00:19+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:19 +0000] \"GET /.env HTTP/1.1\" 404 0"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 24,
+              "timestamp": "2025-07-03T10:00:19+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:19 +0000] \"GET /config.php HTTP/1.1\" 404 0"
+            }
+          ]
+        },
+        {
+          "id": "F-1519db2818",
+          "rule_id": "WEB-005",
+          "title": "Sensitive file probe",
+          "description": "Requests for secrets/config files that should never be web-served.",
+          "category": "reconnaissance",
+          "severity": "medium",
+          "confidence": "high",
+          "tags": [
+            "reconnaissance",
+            "sensitive-file"
+          ],
+          "mitre": {
+            "tactic": "Reconnaissance",
+            "technique": "T1595.003",
+            "name": "Active Scanning: Wordlist Scanning"
+          },
+          "entities": {
+            "src_ip": "172.16.0.20"
+          },
+          "related": {
+            "src_ip": [
+              "172.16.0.20"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:19+00:00",
+          "last_seen": "2025-07-03T10:00:19+00:00",
+          "event_count": 2,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "matched_patterns": [
+              "dotfile-secret",
+              "app-config"
+            ],
+            "observed": {
+              "status": [
+                404
+              ]
+            }
+          },
+          "recommendation": "Confirm none returned 200; ensure dotfiles and config files are denied at the web server.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 23,
+              "timestamp": "2025-07-03T10:00:19+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:19 +0000] \"GET /.env HTTP/1.1\" 404 0"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 24,
+              "timestamp": "2025-07-03T10:00:19+00:00",
+              "raw": "172.16.0.20 - - [03/Jul/2025:10:00:19 +0000] \"GET /config.php HTTP/1.1\" 404 0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "INC-8096dfeee5",
+      "title": "Automated API abuse (rate limit triggered)",
+      "severity": "medium",
+      "confidence": "high",
+      "first_seen": "2025-07-03T10:00:23+00:00",
+      "last_seen": "2025-07-03T10:00:24+00:00",
+      "entities": {
+        "path": [
+          "/api/users"
+        ],
+        "src_ip": [
+          "10.0.0.99"
+        ]
+      },
+      "source_types": [
+        "web_access"
+      ],
+      "kill_chain": [
+        "Impact"
+      ],
+      "escalations": [
+        "Automated API abuse (rate limit triggered)"
+      ],
+      "findings": [
+        {
+          "id": "F-d051989699",
+          "rule_id": "WEB-008",
+          "title": "Burst of state-changing requests",
+          "description": "Many write requests (POST/PUT/PATCH/DELETE) to one endpoint in seconds - scripted abuse such as mass account creation.",
+          "category": "abuse",
+          "severity": "medium",
+          "confidence": "medium",
+          "tags": [
+            "automation"
+          ],
+          "mitre": {
+            "tactic": "Impact",
+            "technique": "T1499.003",
+            "name": "Endpoint Denial of Service: Application Exhaustion Flood"
+          },
+          "entities": {
+            "path": "/api/users",
+            "src_ip": "10.0.0.99"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.99"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:23+00:00",
+          "last_seen": "2025-07-03T10:00:24+00:00",
+          "event_count": 5,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "window_seconds": 10,
+            "threshold": 5,
+            "metric": "events",
+            "peak_metric": 5
+          },
+          "recommendation": "Review the objects created/modified by the source; apply per-client quotas and bot protection on the endpoint.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 28,
+              "timestamp": "2025-07-03T10:00:23+00:00",
+              "raw": "10.0.0.99 - - [03/Jul/2025:10:00:23 +0000] \"POST /api/users HTTP/1.1\" 200 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 29,
+              "timestamp": "2025-07-03T10:00:23+00:00",
+              "raw": "10.0.0.99 - - [03/Jul/2025:10:00:23 +0000] \"POST /api/users HTTP/1.1\" 200 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 30,
+              "timestamp": "2025-07-03T10:00:23+00:00",
+              "raw": "10.0.0.99 - - [03/Jul/2025:10:00:23 +0000] \"POST /api/users HTTP/1.1\" 200 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 31,
+              "timestamp": "2025-07-03T10:00:24+00:00",
+              "raw": "10.0.0.99 - - [03/Jul/2025:10:00:24 +0000] \"POST /api/users HTTP/1.1\" 200 54"
+            },
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 32,
+              "timestamp": "2025-07-03T10:00:24+00:00",
+              "raw": "10.0.0.99 - - [03/Jul/2025:10:00:24 +0000] \"POST /api/users HTTP/1.1\" 429 32"
+            }
+          ]
+        },
+        {
+          "id": "F-88fa2ce8df",
+          "rule_id": "WEB-007",
+          "title": "Rate limit enforced (HTTP 429)",
+          "description": "The application throttled this client - it exceeded the configured rate.",
+          "category": "abuse",
+          "severity": "low",
+          "confidence": "high",
+          "tags": [
+            "rate-limit",
+            "automation"
+          ],
+          "mitre": {
+            "tactic": "Impact",
+            "technique": "T1499.003",
+            "name": "Endpoint Denial of Service: Application Exhaustion Flood"
+          },
+          "entities": {
+            "src_ip": "10.0.0.99"
+          },
+          "related": {
+            "src_ip": [
+              "10.0.0.99"
+            ]
+          },
+          "first_seen": "2025-07-03T10:00:24+00:00",
+          "last_seen": "2025-07-03T10:00:24+00:00",
+          "event_count": 1,
+          "source_types": [
+            "web_access"
+          ],
+          "details": {
+            "observed": {
+              "path": [
+                "/api/users"
+              ]
+            }
+          },
+          "recommendation": "Check what was accepted *before* throttling kicked in (e.g. accounts created) and whether the limit is low enough for the endpoint.",
+          "evidence": [
+            {
+              "file": "examples/logs/webserver.log",
+              "line": 32,
+              "timestamp": "2025-07-03T10:00:24+00:00",
+              "raw": "10.0.0.99 - - [03/Jul/2025:10:00:24 +0000] \"POST /api/users HTTP/1.1\" 429 32"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-08be71333c",
+      "rule_id": "WEB-003",
+      "title": "SQL injection attempt",
+      "description": "Request contains SQL injection syntax. A 2xx response means the application did not reject the input - verify whether the query executed.",
+      "category": "injection",
+      "severity": "high",
+      "confidence": "high",
+      "tags": [
+        "sql-injection",
+        "initial-access"
+      ],
+      "mitre": {
+        "tactic": "Initial Access",
+        "technique": "T1190",
+        "name": "Exploit Public-Facing Application"
+      },
+      "entities": {
+        "src_ip": "10.0.0.88"
+      },
+      "related": {
+        "src_ip": [
+          "10.0.0.88"
+        ]
+      },
+      "first_seen": "2025-07-03T10:00:14+00:00",
+      "last_seen": "2025-07-03T10:00:16+00:00",
+      "event_count": 2,
+      "source_types": [
+        "web_access"
+      ],
+      "details": {
+        "matched_patterns": [
+          "union-select",
+          "stacked-query"
+        ],
+        "observed": {
+          "status": [
+            200
+          ],
+          "path": [
+            "/search"
+          ]
+        }
+      },
+      "recommendation": "Confirm parameterized queries on the endpoint, review DB logs for the timestamps, and block the source at the WAF.",
+      "evidence": [
+        {
+          "file": "examples/logs/webserver.log",
+          "line": 14,
+          "timestamp": "2025-07-03T10:00:14+00:00",
+          "raw": "10.0.0.88 - - [03/Jul/2025:10:00:14 +0000] \"GET /search?q=' UNION SELECT * FROM users-- HTTP/1.1\" 200 54"
+        },
+        {
+          "file": "examples/logs/webserver.log",
+          "line": 16,
+          "timestamp": "2025-07-03T10:00:16+00:00",
+          "raw": "10.0.0.88 - - [03/Jul/2025:10:00:16 +0000] \"GET /search?q=1; DROP TABLE users-- HTTP/1.1\" 200 54"
+        }
+      ]
+    },
+    {
+      "id": "F-891fad0774",
+      "rule_id": "PRIV-001",
+      "title": "Sensitive command executed via sudo",
+      "description": "sudo used to access credential stores, manipulate accounts, spawn a root shell or set SUID bits.",
+      "category": "privilege-escalation",
+      "severity": "high",
+      "confidence": "medium",
+      "tags": [
+        "privilege-escalation",
+        "credential-access"
+      ],
+      "mitre": {
+        "tactic": "Privilege Escalation",
+        "technique": "T1548.003",
+        "name": "Abuse Elevation Control Mechanism: Sudo"
+      },
+      "entities": {
+        "user": "johndoe"
+      },
+      "related": {
+        "user": [
+          "johndoe"
+        ]
+      },
+      "first_seen": "2025-07-03T10:00:15+00:00",
+      "last_seen": "2025-07-03T10:00:15+00:00",
+      "event_count": 1,
+      "source_types": [
+        "auth"
+      ],
+      "details": {
+        "matched_patterns": [
+          "credential-store-access"
+        ],
+        "observed": {
+          "command": [
+            "/bin/cat /etc/shadow"
+          ],
+          "run_as": [
+            "root"
+          ]
+        }
+      },
+      "recommendation": "Confirm with the user/change ticket. If unexplained, assume credential theft: rotate local password hashes and restrict the user's sudoers entry to required commands.",
+      "evidence": [
+        {
+          "file": "examples/logs/auth.log",
+          "line": 9,
+          "timestamp": "2025-07-03T10:00:15+00:00",
+          "raw": "Jul  3 10:00:15 server sudo: johndoe : TTY=pts/0 ; PWD=/home/johndoe ; USER=root ; COMMAND=/bin/cat /etc/shadow"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "path": "examples/logs/webserver.log",
+      "format": "web_access",
+      "status": "ok",
+      "lines_read": 33,
+      "events": 32,
+      "malformed": 1,
+      "truncated": 0,
+      "malformed_samples": [
+        {
+          "line": 26,
+          "reason": "line does not match Common/Combined Log Format",
+          "raw": "[MALFORMED ENTRY - system restart"
+        }
+      ],
+      "warnings": [
+        "1 malformed line(s) skipped"
+      ],
+      "error": null
+    },
+    {
+      "path": "examples/logs/auth.log",
+      "format": "auth_syslog",
+      "status": "ok",
+      "lines_read": 12,
+      "events": 12,
+      "malformed": 0,
+      "truncated": 0,
+      "malformed_samples": [],
+      "warnings": [],
+      "error": null
+    }
+  ],
+  "engine_errors": [],
+  "state_evictions": {}
+}

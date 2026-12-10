@@ -1,0 +1,354 @@
+# Default detection rule set.
+#
+# Thresholds are deliberately tuned for the *sample* data (short bursts within
+# seconds). In production, tune per environment - see configs/production.example.yaml.
+#
+# Field reference (resolved by LogEvent.get):
+#   common : timestamp, source_type, action, outcome, src_ip, user
+#   web    : method, path, path_decoded, target, target_decoded, query, status, bytes,
+#            user_agent, referer, request_malformed
+#   auth   : program, host, pid, auth_method, invalid_user, src_port, preauth,
+#            tty, pwd, run_as, command, sudo_problem
+# Operators: eq, ne, in, not_in, regex, iregex, gt, gte, lt, lte, exists, cidr
+
+version: 1
+
+settings:
+  max_line_length: 8192          # bytes; longer lines are truncated (bounded memory)
+  max_field_length: 4096         # chars of a field fed into regex signatures (ReDoS guard)
+  max_evidence_per_finding: 10
+  max_tracked_keys: 100000       # LRU bound per detector (spoofed-IP floods)
+  malformed_sample_size: 5
+  max_malformed_ratio: 0.2       # warn when a file looks like the wrong format
+  sniff_lines: 50
+
+correlation:
+  enabled: true
+  # Entities used to link findings. 'user' is intentionally NOT default: common
+  # names such as 'root' would merge unrelated attackers into one incident.
+  entity_fields: [src_ip]
+  window_seconds: 900
+  min_findings: 2
+  # Evaluated in order; the first match names the incident, all matches apply.
+  escalations:
+    - name: Account takeover following credential attack
+      require_tags: [account-compromise]
+      severity: critical
+      confidence_bump: 1
+    - name: Multi-vector attack from a single source
+      min_source_types: 2
+      severity: high
+      confidence_bump: 1
+    - name: Automated API abuse (rate limit triggered)
+      require_tags: [rate-limit, automation]
+      severity: medium
+    - name: Reconnaissance / vulnerability scanning
+      require_tags: [reconnaissance]
+      severity: medium
+
+rules:
+  # ------------------------------------------------------------------ SSH / auth
+  - id: AUTH-001
+    title: SSH password brute force
+    type: threshold
+    severity: high
+    confidence: high
+    category: brute-force
+    tags: [brute-force, credential-access]
+    mitre: {tactic: Credential Access, technique: T1110.001, name: "Brute Force: Password Guessing"}
+    description: Repeated failed SSH password authentications from one source.
+    recommendation: >-
+      Block or rate-limit the source (fail2ban/sshd MaxAuthTries), disable SSH password
+      authentication in favour of keys, and review whether any attempt succeeded.
+    params:
+      match: {action: ssh_login, outcome: failure}
+      group_by: [src_ip]
+      window_seconds: 60
+      threshold: 3
+
+  - id: AUTH-002
+    title: SSH username enumeration / password spraying
+    type: threshold
+    severity: medium
+    confidence: high
+    category: user-enumeration
+    tags: [user-enumeration, reconnaissance, credential-access]
+    mitre: {tactic: Credential Access, technique: T1110.003, name: "Brute Force: Password Spraying"}
+    description: One source tried several distinct non-existent accounts over SSH.
+    recommendation: >-
+      Block the source, ensure default/system accounts cannot log in remotely, and alert on
+      repeat activity from the same ASN.
+    params:
+      match:
+        action: {in: [ssh_login, ssh_invalid_user]}
+        invalid_user: true
+      group_by: [src_ip]
+      distinct_field: user
+      window_seconds: 300
+      threshold: 3
+
+  - id: AUTH-003
+    title: SSH login succeeded after repeated failures
+    type: sequence
+    severity: critical
+    confidence: high
+    category: account-compromise
+    tags: [account-compromise, brute-force]
+    mitre: {tactic: Initial Access, technique: T1078, name: Valid Accounts}
+    description: >-
+      A successful SSH login preceded by multiple failures from the same source - the
+      brute force most likely worked.
+    recommendation: >-
+      Treat the account as compromised: terminate its sessions, rotate credentials, review
+      commands executed after the login, and check for persistence (authorized_keys, cron).
+    params:
+      match: {action: ssh_login}
+      failure: {outcome: failure}
+      success: {outcome: success}
+      group_by: [src_ip]
+      window_seconds: 300
+      min_failures: 3
+
+  - id: AUTH-004
+    title: Password login to privileged account
+    type: signature
+    severity: medium
+    confidence: medium
+    category: policy-violation
+    tags: [privileged-account, initial-access]
+    mitre: {tactic: Initial Access, technique: T1078.003, name: "Valid Accounts: Local Accounts"}
+    description: Interactive password authentication to a privileged/shared account.
+    recommendation: >-
+      Enforce key-based auth (PasswordAuthentication no) and PermitRootLogin no; use named
+      accounts plus sudo for attribution.
+    params:
+      match:
+        action: ssh_login
+        outcome: success
+        auth_method: password
+        user: {in: [root, admin, administrator]}
+      group_by: [src_ip]
+
+  - id: PRIV-001
+    title: Sensitive command executed via sudo
+    type: signature
+    severity: high
+    confidence: medium
+    category: privilege-escalation
+    tags: [privilege-escalation, credential-access]
+    mitre: {tactic: Privilege Escalation, technique: T1548.003, name: "Abuse Elevation Control Mechanism: Sudo"}
+    description: >-
+      sudo used to access credential stores, manipulate accounts, spawn a root shell or set
+      SUID bits.
+    recommendation: >-
+      Confirm with the user/change ticket. If unexplained, assume credential theft: rotate
+      local password hashes and restrict the user's sudoers entry to required commands.
+    params:
+      match: {action: sudo}
+      field: command
+      patterns:
+        - {name: credential-store-access, regex: '/etc/(shadow|gshadow|sudoers)\b'}
+        - {name: account-manipulation, regex: '^(\S*/)?(useradd|usermod|userdel|passwd|chpasswd|visudo)(\s|$)'}
+        - {name: root-shell, regex: '^(\S*/)?(bash|sh|zsh|dash|ksh|su)(\s|$)'}
+        - {name: setuid-bit, regex: '\bchmod\s+([ugoa]*\+s|[0-7]?[4-7][0-7]{3})\b'}
+        - {name: download-and-execute, regex: '\b(curl|wget)\b[^|]*\|\s*(ba)?sh\b'}
+        - {name: reverse-shell, regex: '\b(nc|ncat|netcat)\b[^;]*\s-e\s'}
+      group_by: [user]
+      report_fields: [command, run_as]
+
+  - id: PRIV-002
+    title: Repeated sudo authentication failures
+    type: threshold
+    severity: medium
+    confidence: medium
+    category: privilege-escalation
+    tags: [privilege-escalation]
+    mitre: {tactic: Privilege Escalation, technique: T1548.003, name: "Abuse Elevation Control Mechanism: Sudo"}
+    description: A user repeatedly failed sudo authentication or is not in sudoers.
+    recommendation: Verify the user's identity; repeated failures often mean a hijacked session.
+    params:
+      match: {action: sudo, outcome: failure}
+      group_by: [user]
+      window_seconds: 300
+      threshold: 3
+
+  # ------------------------------------------------------------------ Web
+  - id: WEB-001
+    title: Web login brute force
+    type: threshold
+    severity: high
+    confidence: high
+    category: brute-force
+    tags: [brute-force, credential-access]
+    mitre: {tactic: Credential Access, technique: T1110.001, name: "Brute Force: Password Guessing"}
+    description: Repeated failed POSTs to a login endpoint from one source.
+    recommendation: >-
+      Add per-account and per-IP throttling / CAPTCHA, enable MFA, and check whether any
+      attempt from the source succeeded.
+    params:
+      match:
+        action: http_request
+        method: POST
+        path: {iregex: '^/(login|signin|wp-login\.php|user/login|api/(auth|login))/?$'}
+        status: {in: [401, 403]}
+      group_by: [src_ip]
+      window_seconds: 60
+      threshold: 3
+
+  - id: WEB-002
+    title: Web login succeeded after repeated failures
+    type: sequence
+    severity: critical
+    confidence: high
+    category: account-compromise
+    tags: [account-compromise, brute-force]
+    mitre: {tactic: Initial Access, technique: T1078, name: Valid Accounts}
+    description: A successful login preceded by multiple failed logins from the same source.
+    recommendation: >-
+      Invalidate the session, force a password reset for the affected account and review its
+      activity after login.
+    params:
+      match:
+        action: http_request
+        method: POST
+        path: {iregex: '^/(login|signin|wp-login\.php|user/login|api/(auth|login))/?$'}
+      failure: {status: {in: [401, 403]}}
+      success: {status: {lt: 400}}
+      group_by: [src_ip]
+      window_seconds: 300
+      min_failures: 3
+
+  - id: WEB-003
+    title: SQL injection attempt
+    type: signature
+    severity: high
+    confidence: high
+    category: injection
+    tags: [sql-injection, initial-access]
+    mitre: {tactic: Initial Access, technique: T1190, name: Exploit Public-Facing Application}
+    description: >-
+      Request contains SQL injection syntax. A 2xx response means the application did not
+      reject the input - verify whether the query executed.
+    recommendation: >-
+      Confirm parameterized queries on the endpoint, review DB logs for the timestamps, and
+      block the source at the WAF.
+    params:
+      match: {action: http_request}
+      field: target_decoded
+      # Intentionally NOT a bare-apostrophe rule: "O'Brien" is a legitimate search.
+      patterns:
+        - {name: union-select, regex: '\bunion\b[\s/*+]+(all[\s/*+]+)?select\b'}
+        - {name: stacked-query, regex: ';\s*(drop|delete|insert|update|alter|create|truncate|exec)\s'}
+        - {name: tautology, regex: '''\s*(or|and)\s+(''?\d+''?\s*=\s*''?\d+|''[^'']*''\s*=\s*'')'}
+        - {name: quote-comment, regex: '''\s*(--|#|/\*)'}
+        - {name: time-based, regex: '\b(sleep|benchmark|pg_sleep)\s*\(|\bwaitfor\s+delay\b'}
+        - {name: schema-probe, regex: '\b(information_schema|sqlite_master|pg_catalog)\b'}
+      group_by: [src_ip]
+      report_fields: [status, path]
+
+  - id: WEB-004
+    title: Path traversal attempt
+    type: signature
+    severity: high
+    confidence: high
+    category: path-traversal
+    tags: [path-traversal, initial-access]
+    mitre: {tactic: Initial Access, technique: T1190, name: Exploit Public-Facing Application}
+    description: Request attempts to escape the web root (including URL-encoded variants).
+    recommendation: >-
+      Verify the request was rejected (4xx) and that no file contents were returned; block the
+      source and review the application's path canonicalization.
+    params:
+      match: {action: http_request}
+      field: target_decoded
+      patterns:
+        - {name: dot-dot-slash, regex: '(^|/)\.\.(/|$)'}
+        - {name: unix-system-file, regex: '/etc/(passwd|shadow|hosts|group)\b'}
+        - {name: windows-system-file, regex: '\b(win\.ini|boot\.ini)\b'}
+        - {name: null-byte, regex: '\x00'}
+      group_by: [src_ip]
+      report_fields: [status]
+
+  - id: WEB-005
+    title: Sensitive file probe
+    type: signature
+    severity: medium
+    confidence: high
+    category: reconnaissance
+    tags: [reconnaissance, sensitive-file]
+    mitre: {tactic: Reconnaissance, technique: T1595.003, name: "Active Scanning: Wordlist Scanning"}
+    description: Requests for secrets/config files that should never be web-served.
+    recommendation: >-
+      Confirm none returned 200; ensure dotfiles and config files are denied at the web server.
+    params:
+      match: {action: http_request}
+      field: path_decoded
+      patterns:
+        - {name: dotfile-secret, regex: '(^|/)\.(env|git|svn|htaccess|htpasswd|aws|ssh|DS_Store)(/|$)'}
+        - {name: app-config, regex: '(^|/)(wp-config|config|settings|database)\.(php|inc|ya?ml|json|ini)$'}
+        - {name: backup-dump, regex: '\.(sql|bak|old|swp|tar|tgz|zip)$'}
+      group_by: [src_ip]
+      report_fields: [status]
+
+  - id: WEB-006
+    title: Forced browsing / content discovery
+    type: threshold
+    severity: medium
+    confidence: medium
+    category: reconnaissance
+    tags: [reconnaissance, forced-browsing]
+    mitre: {tactic: Reconnaissance, technique: T1595.003, name: "Active Scanning: Wordlist Scanning"}
+    description: One source requested many distinct paths that were denied or not found.
+    recommendation: >-
+      Block or tarpit the source; review exposed admin interfaces (/admin, /phpmyadmin) and
+      move them behind VPN/SSO.
+    params:
+      match:
+        action: http_request
+        status: {in: [400, 401, 403, 404, 405]}
+      group_by: [src_ip]
+      distinct_field: path_decoded
+      window_seconds: 60
+      threshold: 4
+
+  - id: WEB-007
+    title: Rate limit enforced (HTTP 429)
+    type: signature
+    severity: low
+    confidence: high
+    category: abuse
+    tags: [rate-limit, automation]
+    mitre: {tactic: Impact, technique: T1499.003, name: "Endpoint Denial of Service: Application Exhaustion Flood"}
+    description: The application throttled this client - it exceeded the configured rate.
+    recommendation: >-
+      Check what was accepted *before* throttling kicked in (e.g. accounts created) and whether
+      the limit is low enough for the endpoint.
+    params:
+      match: {action: http_request, status: 429}
+      group_by: [src_ip]
+      report_fields: [path]
+
+  - id: WEB-008
+    title: Burst of state-changing requests
+    type: threshold
+    severity: medium
+    confidence: medium
+    category: abuse
+    tags: [automation]
+    mitre: {tactic: Impact, technique: T1499.003, name: "Endpoint Denial of Service: Application Exhaustion Flood"}
+    description: >-
+      Many write requests (POST/PUT/PATCH/DELETE) to one endpoint in seconds - scripted abuse
+      such as mass account creation.
+    recommendation: >-
+      Review the objects created/modified by the source; apply per-client quotas and bot
+      protection on the endpoint.
+    params:
+      match:
+        action: http_request
+        method: {in: [POST, PUT, PATCH, DELETE]}
+      exclude:
+        # Login endpoints are covered by WEB-001/WEB-002; avoid double alerting.
+        - path: {iregex: '^/(login|signin|wp-login\.php|user/login|api/(auth|login))/?$'}
+      group_by: [src_ip, path]
+      window_seconds: 10
+      threshold: 5
