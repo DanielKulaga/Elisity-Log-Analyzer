@@ -94,8 +94,3 @@ Details for each defect, with the regression test that now guards it:
 - Ran the CLI on the sample logs and checked every incident against my own reading of the logs
   ([docs/02-threat-analysis.md](02-threat-analysis.md)).
 - Reviewed default rule regexes for false positives and catastrophic backtracking.
-
-## 7. Candidate notes
-
-<!-- Add your own reflections here before submitting: what you would have done differently,
-     which AI suggestions you pushed back on, and what you'd want to discuss in the interview. -->
