@@ -1,18 +1,3 @@
-# AI conversation transcript
-
-Readable export of the Claude Code session used to build this repository.
-
-- **User messages** are reproduced verbatim.
-- **Assistant replies** are reproduced verbatim; each tool call is summarized on one line.
-- **Tool results** are collapsed and truncated to 25 lines.
-- Removed: the model's internal reasoning blocks, app metadata and system reminders,
-  the author's email address, and local user-profile paths (shown as `~`).
-- Omitted: the first six messages of the session (earlier versions of the same prompt and
-  interruptions). The first version of the core modules (models, parsers, detectors, config)
-  was written in that part; this transcript starts from the final prompt.
-
----
-
 ## User · message 1
 
 ROLE
