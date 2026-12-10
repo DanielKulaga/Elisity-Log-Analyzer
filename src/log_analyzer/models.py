@@ -20,7 +20,7 @@ import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 # Event fields that live on the dataclass itself; everything else is looked up
 # in ``LogEvent.attributes``. Used by rule matchers to resolve field names.
@@ -121,6 +121,56 @@ class LogEvent:
             return value.value if isinstance(value, Outcome) else value
         return self.attributes.get(name)
 
+    def summary(self) -> EventSummary:
+        """Slim copy holding only what findings need (see :class:`EventSummary`)."""
+        return EventSummary(
+            timestamp=self.timestamp,
+            source_type=self.source_type,
+            source_file=self.source_file,
+            line_number=self.line_number,
+            raw=self.raw,
+            src_ip=self.src_ip,
+            user=self.user,
+        )
+
+
+class EvidenceSource(Protocol):
+    """What :meth:`Finding.add_event` reads from an event: a full ``LogEvent`` or a summary."""
+
+    @property
+    def timestamp(self) -> datetime: ...
+    @property
+    def source_type(self) -> str: ...
+    @property
+    def source_file(self) -> str: ...
+    @property
+    def line_number(self) -> int: ...
+    @property
+    def raw(self) -> str: ...
+    @property
+    def src_ip(self) -> str | None: ...
+    @property
+    def user(self) -> str | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class EventSummary:
+    """The part of a ``LogEvent`` a finding keeps, without the parsed ``attributes``.
+
+    Detectors hold events in sliding windows until a threshold is reached, so window
+    memory is ``event rate x window length x bytes per event``. A parsed web event is
+    ~950 bytes, mostly the ``attributes`` dict; this summary shares the same strings
+    and drops the dict, which cuts window memory several-fold with identical output.
+    """
+
+    timestamp: datetime
+    source_type: str
+    source_file: str
+    line_number: int
+    raw: str
+    src_ip: str | None = None
+    user: str | None = None
+
 
 @dataclass(frozen=True, slots=True)
 class MitreRef:
@@ -175,7 +225,7 @@ class Finding:
         cls,
         rule: RuleMetadata,
         entities: Mapping[str, str],
-        events: Iterable[LogEvent],
+        events: Iterable[EvidenceSource],
         max_evidence: int,
     ) -> Finding:
         events = list(events)
@@ -193,7 +243,7 @@ class Finding:
         return finding
 
     # -- aggregation -----------------------------------------------------
-    def add_event(self, event: LogEvent) -> None:
+    def add_event(self, event: EvidenceSource) -> None:
         self.event_count += 1
         self.first_seen = min(self.first_seen, event.timestamp)
         self.last_seen = max(self.last_seen, event.timestamp)

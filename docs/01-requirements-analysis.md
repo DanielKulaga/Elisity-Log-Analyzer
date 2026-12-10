@@ -50,7 +50,7 @@
 
 | ID | NFR | Target / approach |
 |----|-----|-------------------|
-| N1 Performance | ≥ 10k events/s single core (measured ~38k/s) | precompiled regexes, single pass |
+| N1 Performance | ≥ 10k events/s single core (measured ~48k/s) | precompiled regexes, single pass |
 | N2 Memory | O(active state), not O(input) | generators, `heapq.merge`, TTL+LRU state store |
 | N3 Robustness | No crash on any input bytes | fuzzing (Hypothesis), bounded readline |
 | N4 Security | Analyzer itself not exploitable by log content | ReDoS budget, terminal-escape sanitization, `yaml.safe_load` |

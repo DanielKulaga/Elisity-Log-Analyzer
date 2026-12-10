@@ -15,6 +15,7 @@ across log sources** into prioritized, actionable incidents.
 > **Reviewers, start here:** [threat analysis of the sample logs](docs/02-threat-analysis.md) →
 > [architecture](docs/03-architecture.md) → [test strategy](docs/04-test-strategy.md) →
 > [QE self-review: defects I found in my own code](docs/06-quality-review.md) →
+> [cost & scalability review](docs/07-cost-and-scalability.md) →
 > [AI usage](docs/AI_USAGE.md).
 
 ---
@@ -30,10 +31,12 @@ across log sources** into prioritized, actionable incidents.
   `deploy`'s routine `sudo systemctl` is not flagged; URLs with raw spaces parse correctly;
   the year-less syslog timeline is aligned with the web log automatically.
 - **Built for volume.** End-to-end streaming (`heapq.merge` over generators), TTL + LRU bounded
-  state: ~38k events/s per core, **7 MB → 11 MB peak memory for 75k → 300k lines**.
+  state, rules routed by event type: ~48k events/s per core, **6 MB → 10 MB peak memory for
+  75k → 300k lines**. Cost drivers and a scaling roadmap to billions of events/day:
+  [docs/07-cost-and-scalability.md](docs/07-cost-and-scalability.md).
 - **Hardened against its own input.** Bounded line reads, ReDoS budgets, terminal-escape
   sanitization, encoded-payload normalization, `yaml.safe_load`, fuzzing with Hypothesis.
-- **Tested like a product.** 330 tests (unit, integration, negative, security) + perf suite,
+- **Tested like a product.** 346 tests (unit, integration, negative, security) + perf suite,
   96 % branch coverage, `mypy --strict`, ruff, CI on Linux and Windows × Python 3.11–3.13.
 
 ## Quick start
@@ -165,7 +168,7 @@ All problems are reported at once with their location; unknown keys are errors.
 ## Testing
 
 ```bash
-pytest                         # 330 tests: unit, integration, negative, security (~4 s)
+pytest                         # 346 tests: unit, integration, negative, security (~4 s)
 pytest --cov                   # branch coverage (gate: 90 %, current: 96 %)
 pytest -m perf -s              # throughput, memory scaling, cardinality flood (~50 s)
 ruff check src tests && ruff format --check src tests && mypy
@@ -185,7 +188,7 @@ entity must stay silent. Strategy, risk matrix and traceability: [docs/04-test-s
 
 ## Future improvements
 
-Continuous mode (tail/Kafka) with window-close flushing and checkpoints · bounded reorder buffer ·
+Incremental offsets for scheduled runs · continuous mode (tail/Kafka) with window-close flushing and checkpoints · bounded reorder buffer ·
 Sigma rule import · SARIF/CEF/webhook outputs · GeoIP/ASN/threat-intel enrichment ·
 Prometheus metrics · precision/recall harness on a labelled corpus · per-rule YAML test cases ·
 RE2/Go hot path if > 50k events/s/core is required. Full plan: [docs/05-implementation-plan.md](docs/05-implementation-plan.md).

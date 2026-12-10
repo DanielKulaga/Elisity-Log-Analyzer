@@ -102,8 +102,11 @@ pipelines clean. In a service deployment the same logger would get a JSON format
 
 ## 3.8 Performance and memory
 
-- Measured: **~38 k events/s** on one core (300 k-line mixed file, 14 rules); peak memory
-  **7 MB @ 75 k lines vs 11 MB @ 300 k lines** — sublinear, as designed.
+- Measured: **~48 k events/s** on one core (300 k-line mixed file, 14 rules); peak memory
+  **5.9 MB @ 75 k lines vs 9.7 MB @ 300 k lines** — sublinear, as designed.
+- Events are routed only to rules whose `action` condition they can satisfy, and detection
+  windows keep slim `EventSummary` records (226 B vs 955 B per event). Cost model and scaling
+  roadmap: [07-cost-and-scalability.md](07-cost-and-scalability.md).
 - Regexes compiled once at config load; cheap `match` prefilters run before any regex.
 - Possessive quantifiers in the CLF regex avoid per-character backtracking frames.
 - State: TTL expiry removes inactive keys in amortized O(1) (LRU order == time order);

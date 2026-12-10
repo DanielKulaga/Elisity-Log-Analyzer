@@ -19,12 +19,12 @@ from log_analyzer.detectors.base import (
     ParamReader,
 )
 from log_analyzer.detectors.matching import Matcher
-from log_analyzer.models import LogEvent
+from log_analyzer.models import EventSummary, LogEvent
 
 
 @dataclass(slots=True)
 class _SequenceState:
-    failures: deque[LogEvent] = field(default_factory=deque)
+    failures: deque[EventSummary] = field(default_factory=deque)
 
 
 class SequenceDetector(Detector):
@@ -64,7 +64,7 @@ class SequenceDetector(Detector):
             state.failures.popleft()
 
         if is_failure:
-            state.failures.append(event)
+            state.failures.append(event.summary())
             # Bound per-key memory: we only ever need the most recent failures.
             while len(state.failures) > max(self.min_failures * 10, 100):
                 state.failures.popleft()

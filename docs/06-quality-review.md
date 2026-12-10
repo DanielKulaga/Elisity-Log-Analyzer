@@ -45,7 +45,7 @@ Each now has a regression test.
 
 ## 6.5 Scalability risks
 
-- Single process, single core: ~38 k events/s. Horizontal scaling needs partitioning by entity
+- Single process, single core: ~48 k events/s (see [07](07-cost-and-scalability.md)). Horizontal scaling needs partitioning by entity
   (`src_ip`) — correct for all default rules because every rule groups by `src_ip` or `user`.
 - Regex cost grows with rule count; the `match` prefilter keeps most events away from regexes.
 - Correlation is in-memory over findings (small); fine for batch, needs windowed flushing for streaming.

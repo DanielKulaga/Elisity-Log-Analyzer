@@ -109,11 +109,23 @@ def _build_operator(op: str, arg: Any) -> Predicate:
     raise MatcherError(f"unknown operator '{op}'")
 
 
+def _allowed(op: str, arg: Any) -> frozenset[Any] | None:
+    """Exact value set for equality-style operators (already validated by ``_build_operator``)."""
+    if op == "eq":
+        return frozenset({_normalize(arg)})
+    if op == "in":
+        return frozenset(_normalize(x) for x in arg)
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class FieldCondition:
     field: str
     predicate: Predicate
     description: str
+    # For ``eq`` / ``in`` conditions: the exact (normalized) values that can match.
+    # Lets the pipeline route events to rules without evaluating the predicate.
+    allowed: frozenset[Any] | None = None
 
     def __call__(self, event: LogEvent) -> bool:
         return self.predicate(event.get(self.field))
@@ -127,6 +139,18 @@ class Matcher:
 
     def matches(self, event: LogEvent) -> bool:
         return all(condition(event) for condition in self.conditions)
+
+    def allowed_values(self, field_name: str) -> frozenset[Any] | None:
+        """Values of ``field_name`` this matcher can possibly accept, or ``None`` if unrestricted.
+
+        Derived from ``eq`` / ``in`` conditions only (intersected if several), so it is
+        exact: an event whose normalized field value is not in the set can never match.
+        """
+        allowed: frozenset[Any] | None = None
+        for condition in self.conditions:
+            if condition.field == field_name and condition.allowed is not None:
+                allowed = condition.allowed if allowed is None else allowed & condition.allowed
+        return allowed
 
     @classmethod
     def compile(cls, spec: Mapping[str, Any] | None) -> Matcher:
@@ -144,11 +168,18 @@ class Matcher:
                         predicate = _build_operator(str(op), arg)
                     except MatcherError as exc:
                         raise MatcherError(f"field '{field_name}': {exc}") from None
-                    conditions.append(FieldCondition(str(field_name), predicate, f"{op}={arg!r}"))
+                    conditions.append(
+                        FieldCondition(
+                            str(field_name), predicate, f"{op}={arg!r}", _allowed(str(op), arg)
+                        )
+                    )
             else:
                 conditions.append(
                     FieldCondition(
-                        str(field_name), _build_operator("eq", condition), f"={condition!r}"
+                        str(field_name),
+                        _build_operator("eq", condition),
+                        f"={condition!r}",
+                        _allowed("eq", condition),
                     )
                 )
         return cls(tuple(conditions))

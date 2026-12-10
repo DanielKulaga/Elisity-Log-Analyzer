@@ -27,6 +27,9 @@ def decode_url(value: str, max_rounds: int = MAX_DECODE_ROUNDS) -> str:
 
     Bounded so a deliberately deep encoding chain cannot cause unbounded work.
     """
+    if "%" not in value and "+" not in value:
+        # Fast path (most request lines): ``unquote_plus`` only rewrites '%XX' and '+'.
+        return value.replace("\\", "/")
     current = value
     for _ in range(max_rounds):
         decoded = unquote_plus(current, errors="replace")

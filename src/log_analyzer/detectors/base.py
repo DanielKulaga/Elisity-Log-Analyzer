@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from typing import Any, ClassVar, Generic, TypeVar
 
 from log_analyzer.detectors.matching import MatcherError, Selector
-from log_analyzer.models import Finding, LogEvent, RuleMetadata
+from log_analyzer.models import EvidenceSource, Finding, LogEvent, RuleMetadata
 
 S = TypeVar("S")
 GroupKey = tuple[str, ...]
@@ -187,7 +187,7 @@ class Detector(ABC):
         return tuple(values)
 
     def _new_finding(
-        self, fields: Sequence[str], key: GroupKey, events: Sequence[LogEvent]
+        self, fields: Sequence[str], key: GroupKey, events: Sequence[EvidenceSource]
     ) -> Finding:
         finding = Finding.from_events(
             self.rule, dict(zip(fields, key, strict=True)), events, self.settings.max_evidence

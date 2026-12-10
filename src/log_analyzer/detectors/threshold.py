@@ -27,14 +27,15 @@ from datetime import timedelta
 from typing import Any, ClassVar
 
 from log_analyzer.detectors.base import BoundedStateStore, Detector, ParamReader
-from log_analyzer.models import Finding, LogEvent
+from log_analyzer.models import EventSummary, Finding, LogEvent
 
 MAX_DISTINCT_VALUES_REPORTED = 25
 
 
 @dataclass(slots=True)
 class _WindowState:
-    events: deque[LogEvent] = field(default_factory=deque)
+    # (slim event, its distinct-field value): the window never holds parsed attributes.
+    events: deque[tuple[EventSummary, str | None]] = field(default_factory=deque)
     distinct: Counter[str] = field(default_factory=Counter)
     active: Finding | None = None
 
@@ -70,7 +71,7 @@ class ThresholdDetector(Detector):
 
         state = self._store.get(key, event.timestamp)
         self._slide_window(state, event)
-        state.events.append(event)
+        state.events.append((event.summary(), distinct_value))
         if distinct_value is not None:
             state.distinct[distinct_value] += 1
         metric = len(state.distinct) if self.distinct_field else len(state.events)
@@ -83,26 +84,23 @@ class ThresholdDetector(Detector):
 
         state.active = None
         if metric >= self.threshold:
-            finding = self._new_finding(self.group_by, key, state.events)
+            finding = self._new_finding(
+                self.group_by, key, [summary for summary, _ in state.events]
+            )
             finding.details.update(
                 window_seconds=int(self.window.total_seconds()),
                 threshold=self.threshold,
                 metric="distinct " + self.distinct_field if self.distinct_field else "events",
             )
-            for windowed in state.events:
-                self._record_metric(
-                    finding,
-                    metric,
-                    str(windowed.get(self.distinct_field)) if self.distinct_field else None,
-                )
+            for _, windowed_value in state.events:
+                self._record_metric(finding, metric, windowed_value)
             state.active = finding
 
     def _slide_window(self, state: _WindowState, event: LogEvent) -> None:
         cutoff = event.timestamp - self.window
-        while state.events and state.events[0].timestamp < cutoff:
-            expired = state.events.popleft()
-            if self.distinct_field is not None:
-                value = str(expired.get(self.distinct_field))
+        while state.events and state.events[0][0].timestamp < cutoff:
+            _, value = state.events.popleft()
+            if value is not None:
                 state.distinct[value] -= 1
                 if state.distinct[value] <= 0:
                     del state.distinct[value]

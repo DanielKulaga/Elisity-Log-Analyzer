@@ -86,8 +86,8 @@ golden test and must-not-fire assertions are what actually guard detection quali
 
 | Test | Budget | Measured |
 |------|--------|----------|
-| Throughput, 300 k mixed lines | > 10 k events/s | ~38 k events/s |
-| Memory scaling 75 k → 300 k lines | peak ratio < 2.5× | 7.0 → 10.8 MB (1.5×) |
+| Throughput, 300 k mixed lines | > 10 k events/s | ~48 k events/s |
+| Memory scaling 75 k → 300 k lines | peak ratio < 2.5× | 5.9 → 9.7 MB (1.6×) |
 | Cardinality flood (100 k distinct IPs, cap 1 000) | evictions reported | yes |
 | 20 files × 5 k lines merge | < 60 s | ~3 s |
 
